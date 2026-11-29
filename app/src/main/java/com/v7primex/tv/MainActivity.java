@@ -5,6 +5,7 @@ import android.net.http.SslError;
 import android.os.Bundle;
 import android.view.View;
 import android.view.WindowManager;
+import android.webkit.JavascriptInterface;
 import android.webkit.SslErrorHandler;
 import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
@@ -13,6 +14,16 @@ import android.webkit.WebViewClient;
 
 public class MainActivity extends Activity {
     private WebView webView;
+
+    public class PonteAndroid {
+        @JavascriptInterface
+        public void sair() {
+            runOnUiThread(() -> {
+                finishAffinity();
+                System.exit(0);
+            });
+        }
+    }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -37,12 +48,12 @@ public class MainActivity extends Activity {
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
         settings.setCacheMode(WebSettings.LOAD_DEFAULT);
 
-        // Remove a assinatura "; wv" que causa bloqueio em servidores IPTV
         String ua = settings.getUserAgentString();
         if (ua != null) {
             settings.setUserAgentString(ua.replace("; wv", ""));
         }
 
+        webView.addJavascriptInterface(new PonteAndroid(), "V7Android");
         webView.setWebChromeClient(new WebChromeClient());
         webView.setWebViewClient(new WebViewClient() {
             @Override
@@ -73,6 +84,9 @@ public class MainActivity extends Activity {
 
     @Override
     public void onBackPressed() {
-        webView.evaluateJavascript("if(typeof acaoBotaoVoltarUnificado === 'function'){ acaoBotaoVoltarUnificado(); }", null);
+        webView.evaluateJavascript(
+            "if(typeof acaoBotaoVoltarUnificado === 'function'){ acaoBotaoVoltarUnificado(); } else if(typeof verificarDuploVoltarSair === 'function'){ verificarDuploVoltarSair(); }",
+            null
+        );
     }
 }
