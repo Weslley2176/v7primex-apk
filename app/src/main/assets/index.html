@@ -1,0 +1,2595 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="referrer" content="no-referrer">
+  <title>V7PRIMEX TV</title>
+  <script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mpegts.js@latest/dist/mpegts.js"></script>
+  <style>
+    :root {
+      --bg-deep: #060919;
+      --bg-panel: #0b112c;
+      --bg-card: #151c3d;
+      --rx-purple: #8b5cf6;
+      --rx-accent: #eab308;
+      --badge-blue: #0284c7;
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Roboto, sans-serif; user-select: none; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      width: 100%; height: 100%; background: #060919;
+      color: var(--text-main); overflow: hidden; display: flex; flex-direction: column;
+    }
+
+    /* AVISO FLUTUANTE DO BOTÃO VOLTAR E FAVORITOS */
+    #back-exit-toast {
+      position: fixed; bottom: 32px; left: 50%; transform: translateX(-50%);
+      background: #0b112c; border: 2px solid #facc15; color: #fff;
+      padding: 10px 24px; border-radius: 30px; font-size: 14px; font-weight: bold;
+      z-index: 200000; display: none; pointer-events: none;
+    }
+
+    /* TELA 1: ATIVAÇÃO MAC */
+    #screen-mac { flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; padding: 20px; }
+    .rx-logo {
+      font-size: 42px; font-weight: 900; letter-spacing: 3px; color: #38bdf8; margin-bottom: 6px;
+    }
+    .rx-tag { background: #151c3d; border: 1px solid var(--rx-purple); color: #d8b4fe; font-size: 12px; padding: 4px 14px; border-radius: 20px; margin-bottom: 18px; font-weight: bold; }
+    .mac-box {
+      background: #0b112c; border: 2px solid var(--rx-purple); padding: 26px 55px; border-radius: 16px; margin: 15px 0 22px 0;
+    }
+    .mac-val { font-size: 36px; font-family: monospace; color: #e9d5ff; font-weight: bold; letter-spacing: 3px; }
+    .key-val { font-size: 30px; font-family: monospace; color: #facc15; font-weight: bold; letter-spacing: 6px; margin-top: 6px; }
+
+    .btn-action {
+      background: #2563eb; color: #fff; font-weight: bold;
+      border: 3px solid transparent; padding: 13px 32px; border-radius: 10px; font-size: 16px; cursor: pointer;
+    }
+    .btn-action:focus { border-color: #facc15; outline: none; background: #1d4ed8; }
+    .diag-box { margin-top: 14px; font-size: 14px; color: #cbd5e1; max-width: 600px; line-height: 1.4; }
+
+    /* TELA 2: HOME */
+    #screen-home { flex: 1; display: none; flex-direction: column; justify-content: space-between; padding: 38px 60px; }
+    .top-bar { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #1e293b; padding-bottom: 14px; }
+    .cards-grid { display: flex; gap: 32px; justify-content: center; align-items: center; flex: 1; }
+    .big-card {
+      width: 265px; height: 210px; border-radius: 18px; display: flex; flex-direction: column;
+      justify-content: center; align-items: center; cursor: pointer; border: 3px solid #1e293b;
+      position: relative; overflow: hidden;
+    }
+    .big-card.live { background: #1e3a8a; }
+    .big-card.vod { background: #4c1d95; }
+    .big-card.series { background: #701a75; }
+    .big-card:focus { border-color: #facc15; outline: none; }
+    .big-card span.icon { font-size: 52px; margin-bottom: 12px; }
+    .big-card span.title { font-size: 22px; font-weight: 800; text-transform: uppercase; letter-spacing: 1px; }
+
+    /* TELA 3: LAYOUT DO CATÁLOGO */
+    #screen-player { flex: 1; display: none; flex-direction: column; width: 100%; height: 100%; overflow: hidden; }
+
+    .model-top-nav {
+      height: 52px; background: #0b112c; border-bottom: 1px solid #1e293b;
+      display: flex; align-items: center; padding: 0 24px; gap: 32px; flex-shrink: 0;
+    }
+    .nav-tabs { display: flex; align-items: center; gap: 16px; }
+    .nav-tab {
+      color: #cbd5e1; font-size: 16px; font-weight: 700; cursor: pointer; padding: 5px 12px;
+      border-radius: 6px; border: 2px solid transparent; background: transparent;
+    }
+    .nav-tab.active { color: #fff; border-bottom: 3px solid #facc15; border-radius: 0; }
+    .nav-tab:focus { border-color: #facc15; color: #fff; outline: none; }
+    .nav-sep { color: #334155; font-weight: bold; }
+
+    .top-search-pill {
+      display: flex; align-items: center; background: #151c3d;
+      border: 1.5px solid #334155; border-radius: 20px; padding: 5px 14px; width: 300px;
+    }
+    .top-search-pill:focus-within { border-color: #facc15; }
+    .top-search-pill input {
+      background: transparent; border: none; color: #fff; width: 100%; font-size: 14px; outline: none; margin-left: 8px;
+    }
+
+    .model-body { flex: 1; display: flex; overflow: hidden; position: relative; }
+
+    .col-categories {
+      width: 255px; background: #090d24; border-right: 1px solid #1e293b;
+      display: flex; flex-direction: column; flex-shrink: 0;
+    }
+    .sidebar-brand-box {
+      padding: 14px; display: flex; flex-direction: column; align-items: center;
+      border-bottom: 1px solid #1e293b;
+    }
+    .play-circle-logo {
+      width: 68px; height: 68px; border-radius: 50%; border: 3px solid #e2e8f0;
+      display: flex; justify-content: center; align-items: center; margin-bottom: 10px;
+    }
+    .play-triangle {
+      width: 0; height: 0; border-top: 12px solid transparent; border-bottom: 12px solid transparent;
+      border-left: 20px solid #e2e8f0; margin-left: 5px;
+    }
+    .sidebar-actions {
+      width: 100%; display: flex; justify-content: space-between; padding: 0 4px;
+    }
+    .side-action-btn {
+      background: transparent; border: 2px solid transparent; color: #f8fafc; font-size: 14px;
+      font-weight: 700; display: flex; align-items: center; gap: 5px; cursor: pointer; padding: 4px 8px; border-radius: 6px;
+    }
+    .side-action-btn:focus { border-color: #facc15; outline: none; background: #151c3d; }
+
+    .cat-scroll { flex: 1; overflow-y: auto; }
+    .cat-item {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 12px 14px; border-bottom: 1px solid #151c3d; cursor: pointer;
+      color: #e2e8f0; font-size: 13px; font-weight: 700; border: 2px solid transparent;
+      text-transform: uppercase;
+    }
+    .cat-item.fav-cat-row {
+      background: rgba(234, 179, 8, 0.12); color: #facc15; border-bottom: 1px solid rgba(250, 204, 21, 0.3);
+    }
+    .cat-item span.cat-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 175px; }
+    .cat-item span.cat-count { color: #94a3b8; font-size: 12px; font-weight: 800; margin-left: 6px; }
+    .cat-item.fav-cat-row span.cat-count { color: #facc15; }
+    .cat-item.active { border: 2px solid #eab308; background: #151c3d; color: #fff; }
+    .cat-item:focus { border: 2px solid #facc15; background: #1e293b; color: #fff; outline: none; }
+
+    #catalog-view {
+      flex: 1; display: flex; flex-direction: column; overflow: hidden; padding: 12px 20px;
+    }
+    .order-dropdown {
+      background: #151c3d; border: 1px solid #334155;
+      color: #f8fafc; padding: 6px 14px; border-radius: 4px; font-size: 12px; font-weight: 600;
+      display: inline-flex; align-items: center; gap: 16px;
+    }
+    .total-label { font-size: 16px; font-weight: 700; color: #f8fafc; }
+
+    .items-scroll { flex: 1; overflow-y: auto; padding-right: 4px; }
+
+    .poster-grid-5 {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 14px;
+      padding-bottom: 24px;
+    }
+    .poster-card {
+      display: flex; flex-direction: column; background: #0f172a;
+      border: 3px solid transparent; border-radius: 4px; overflow: hidden; cursor: pointer;
+    }
+    .poster-card:focus {
+      border-color: #facc15; outline: none;
+    }
+    .poster-img-box {
+      position: relative; width: 100%; aspect-ratio: 2 / 2.85; background: #090d1e; overflow: hidden;
+    }
+    .poster-img-box img {
+      width: 100%; height: 100%; object-fit: cover; display: block;
+    }
+    .rating-blue-badge {
+      position: absolute; bottom: 6px; left: 6px;
+      background: #0284c7; color: #fff; font-size: 11px; font-weight: 800;
+      padding: 2px 6px; border-radius: 3px;
+    }
+    .fav-star-badge {
+      position: absolute; top: 6px; right: 6px;
+      width: 28px; height: 28px; border-radius: 50%;
+      background: rgba(6, 9, 25, 0.85); border: 1px solid rgba(255,255,255,0.25);
+      color: #94a3b8; font-size: 15px; display: flex; justify-content: center; align-items: center;
+      cursor: pointer; z-index: 5;
+    }
+    .fav-star-badge.is-fav {
+      color: #facc15; border-color: #facc15; background: rgba(11, 17, 44, 0.95);
+    }
+    .live-fav-star {
+      font-size: 18px; color: #64748b; padding: 4px 8px; cursor: pointer; margin-left: 6px; flex-shrink: 0;
+    }
+    .live-fav-star.is-fav {
+      color: #facc15;
+    }
+
+    .poster-title-bar {
+      background: #1e293b; padding: 7px 6px; text-align: center;
+      font-size: 12px; font-weight: 600; color: #f1f5f9;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+
+    .item-row {
+      display: flex; align-items: center; padding: 8px 10px; border-radius: 6px;
+      background: #151c3d; margin-bottom: 6px; cursor: pointer; border: 2px solid transparent;
+    }
+    .item-row:focus { border-color: #facc15; background: #1e293b; outline: none; }
+    .item-row.playing { border-left: 5px solid #facc15; background: #1e3a8a; }
+    .item-row img.thumb-live { width: 38px; height: 38px; object-fit: contain; border-radius: 4px; margin-right: 10px; background: #000; flex-shrink: 0; }
+    .item-title { font-size: 14px; font-weight: bold; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #fff; }
+    .item-epg-sub { font-size: 11px; color: #facc15; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 2px; font-weight: 600; min-height: 15px; }
+
+    #col-right {
+      flex: 1; background: #000; display: none; flex-direction: column; position: relative; overflow: hidden;
+    }
+    .stage-top-bar {
+      padding: 8px 14px; background: #0b112c; border-bottom: 1px solid #1e293b;
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    }
+
+    #netflix-hero {
+      display: none; position: relative; padding: 16px 20px; min-height: 44%; max-height: 50%;
+      background: #0b112c; border-bottom: 2px solid #1e293b;
+      align-items: center; gap: 20px; overflow: hidden;
+    }
+    .hero-poster {
+      width: 125px; height: 180px; object-fit: cover;
+      border-radius: 6px; border: 2px solid #eab308; flex-shrink: 0;
+    }
+    .hero-details { flex: 1; display: flex; flex-direction: column; max-height: 100%; overflow: hidden; }
+    .hero-badge {
+      display: inline-block; width: fit-content; background: #0284c7; color: #fff;
+      font-size: 10px; font-weight: 900; padding: 3px 8px; border-radius: 4px; margin-bottom: 6px;
+    }
+    .hero-title { font-size: 20px; font-weight: 900; color: #fff; margin-bottom: 6px; }
+    .hero-meta { display: flex; gap: 12px; align-items: center; font-size: 12px; color: #facc15; font-weight: bold; margin-bottom: 6px; }
+    .hero-plot { font-size: 13px; color: #cbd5e1; line-height: 1.4; overflow-y: auto; max-height: 90px; }
+
+    .video-wrapper {
+      flex: 1; position: relative; width: 100%; height: 100%; min-height: 45%;
+      background: #000; cursor: pointer; outline: none; overflow: hidden;
+      display: flex; justify-content: center; align-items: center;
+    }
+    .video-wrapper:focus { border: 2px solid #facc15; }
+
+    video {
+      position: absolute; top: 0; left: 0; right: 0; bottom: 0;
+      width: 100% !important; height: 100% !important;
+      object-fit: fill; background: #000; pointer-events: none; z-index: 1;
+    }
+
+    #player-status-overlay {
+      position: absolute; top: 18px; left: 18px; background: #0b112c;
+      border: 1px solid #facc15; color: #f8fafc; padding: 7px 14px; border-radius: 6px;
+      font-size: 13px; font-weight: bold; display: none; z-index: 100005; pointer-events: none;
+    }
+
+    #live-epg-osd {
+      position: absolute; bottom: 0; left: 0; right: 0;
+      background: rgba(6, 9, 25, 0.94);
+      border-top: 2px solid #eab308;
+      padding: 14px 22px; display: none; flex-direction: column; gap: 4px;
+      z-index: 100005; pointer-events: none;
+    }
+    .epg-osd-channel { font-size: 16px; font-weight: 900; color: #38bdf8; }
+    .epg-osd-now { font-size: 14px; font-weight: 800; color: #facc15; }
+    .epg-osd-next { font-size: 12px; font-weight: 600; color: #cbd5e1; }
+
+    #vod-seek-osd {
+      position: absolute; bottom: 0; left: 0; right: 0;
+      background: rgba(6, 9, 25, 0.94);
+      border-top: 2px solid #facc15;
+      padding: 18px 24px; display: none; flex-direction: column; gap: 8px;
+      z-index: 100005; pointer-events: none;
+    }
+    .seek-top-info {
+      display: flex; justify-content: space-between; align-items: center;
+      font-size: 14px; font-weight: 800; color: #f8fafc;
+    }
+    .seek-step-badge {
+      background: #eab308; color: #000; padding: 2px 10px; border-radius: 12px;
+      font-size: 12px; font-weight: 900; display: none;
+    }
+    .seek-track-bg {
+      width: 100%; height: 8px; background: #1e293b;
+      border-radius: 6px; overflow: hidden; position: relative;
+    }
+    .seek-track-fill {
+      height: 100%; width: 0%; background: #facc15; border-radius: 6px;
+    }
+    .seek-hint-row {
+      display: flex; justify-content: space-between; font-size: 11px; color: #cbd5e1; font-weight: 600;
+    }
+
+    .now-playing-bar {
+      padding: 8px 14px; background: #0b112c; border-top: 1px solid #1e293b;
+      font-size: 13px; font-weight: bold; color: #e2e8f0; display: flex; flex-direction: column; gap: 6px;
+    }
+    .np-top-row {
+      display: flex; justify-content: space-between; align-items: center; gap: 8px; width: 100%;
+    }
+    .epg-fixed-box {
+      background: #151c3d; border-left: 4px solid #facc15; border-radius: 4px;
+      padding: 6px 10px; display: flex; flex-direction: column; gap: 2px; width: 100%;
+    }
+    .epg-line-now { font-size: 12px; color: #facc15; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .epg-line-next { font-size: 11px; color: #cbd5e1; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    .player-controls-group { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+    .badge-auto {
+      background: #151c3d; border: 1px solid #0284c7; color: #38bdf8;
+      padding: 4px 10px; border-radius: 6px; font-size: 11px; font-weight: bold; pointer-events: none;
+    }
+    .btn-fullscreen {
+      background: #eab308; color: #000; border: 2px solid transparent; padding: 5px 12px;
+      border-radius: 6px; font-size: 11px; font-weight: 900; cursor: pointer;
+    }
+    .btn-fullscreen:focus { border-color: #fff; outline: none; }
+
+    body.modo-tela-cheia {
+      zoom: 1 !important;
+      width: 100vw !important;
+      height: 100vh !important;
+      overflow: hidden !important;
+    }
+    body.modo-tela-cheia .model-top-nav,
+    body.modo-tela-cheia #col-cat,
+    body.modo-tela-cheia #catalog-view,
+    body.modo-tela-cheia .stage-top-bar,
+    body.modo-tela-cheia #series-drawer,
+    body.modo-tela-cheia #netflix-hero,
+    body.modo-tela-cheia .now-playing-bar {
+      display: none !important;
+    }
+    body.modo-tela-cheia #screen-player,
+    body.modo-tela-cheia .model-body,
+    body.modo-tela-cheia #col-right,
+    body.modo-tela-cheia .video-wrapper {
+      position: fixed !important;
+      top: 0 !important; left: 0 !important; right: 0 !important; bottom: 0 !important;
+      width: 100% !important; height: 100% !important;
+      margin: 0 !important; padding: 0 !important;
+      z-index: 99999 !important; display: flex !important;
+      background: #000 !important; border: none !important;
+    }
+    body.modo-tela-cheia video {
+      position: absolute !important;
+      top: 0 !important; left: 0 !important; right: 0 !important; bottom: 0 !important;
+      width: 100% !important; height: 100% !important;
+      z-index: 1 !important;
+    }
+    body.modo-tela-cheia #live-epg-osd,
+    body.modo-tela-cheia #vod-seek-osd {
+      position: fixed !important;
+      bottom: 0 !important; left: 0 !important; right: 0 !important;
+      z-index: 100010 !important;
+    }
+
+    #fs-toast {
+      position: absolute; top: 20px; right: 25px; background: #0b112c;
+      border: 1px solid #facc15; color: #fff; padding: 8px 16px; border-radius: 8px;
+      font-size: 13px; font-weight: bold; pointer-events: none; opacity: 0; z-index: 100015;
+    }
+
+    #series-drawer { flex: 1; min-height: 44%; background: #0b112c; border-top: 2px solid #eab308; display: none; flex-direction: column; overflow: hidden; }
+    .seasons-bar { display: flex; gap: 8px; padding: 8px 12px; background: #060919; overflow-x: auto; align-items: center; }
+    .season-btn { background: #151c3d; color: #fff; border: 2px solid transparent; padding: 6px 14px; border-radius: 6px; cursor: pointer; font-weight: bold; font-size: 13px; white-space: nowrap; }
+    .season-btn.active { background: #0284c7; border-color: #facc15; }
+    .season-btn:focus { border-color: #facc15; outline: none; }
+
+    .episodes-list { flex: 1; overflow-y: auto; padding: 10px; display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 8px; align-content: start; }
+    .ep-card { background: #151c3d; padding: 9px 11px; border-radius: 6px; cursor: pointer; border: 2px solid transparent; }
+    .ep-card:focus { border-color: #facc15; background: #1e293b; outline: none; }
+    .ep-card.playing { border-left: 5px solid #facc15; background: #0284c7; }
+    .ep-num { font-size: 11px; color: #facc15; font-weight: bold; text-transform: uppercase; }
+    .ep-name { font-size: 13px; font-weight: bold; color: #fff; margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+    @media screen and (max-height: 520px) {
+      body:not(.modo-tela-cheia) { zoom: 0.78; }
+      .poster-grid-5 { grid-template-columns: repeat(4, 1fr); gap: 10px; }
+      .col-categories { width: 200px; }
+      .big-card { width: 210px; height: 165px; }
+    }
+  </style>
+</head>
+<body>
+
+  <div id="back-exit-toast">Pressione VOLTAR novamente para sair do aplicativo</div>
+
+  <!-- TELA 1: ATIVAÇÃO MAC -->
+  <div id="screen-mac">
+    <div class="rx-logo">V7PRIMEX</div>
+    <div class="rx-tag">V30 • EPG AUTOMÁTICO NA LISTA + FAVORITOS</div>
+    <p style="color:#cbd5e1; font-size:14px;">Ative o seu MAC e Chave no Painel Master:</p>
+    <div class="mac-box">
+      <div style="font-size:12px; color:#38bdf8; font-weight:bold;">MAC ADDRESS</div>
+      <div class="mac-val" id="mac-display">00:1A:79:00:00:00</div>
+      <div style="font-size:12px; color:#facc15; margin-top:14px; font-weight:bold;">DEVICE KEY</div>
+      <div class="key-val" id="key-display">000000</div>
+    </div>
+    <button class="btn-action" tabindex="1" id="btn-verificar" onclick="sincronizarComNuvem()">🔄 Verificar Ativação</button>
+    <div class="diag-box" id="sync-msg">Iniciando conexão com o painel...</div>
+  </div>
+
+  <!-- TELA 2: HOME -->
+  <div id="screen-home" style="display:none;">
+    <div class="top-bar">
+      <div class="rx-logo" style="font-size:26px; margin:0;">V7PRIMEX</div>
+      <div style="display:flex; gap:15px; align-items:center;">
+        <span id="home-mac" style="font-family:monospace; color:#cbd5e1; font-size:14px;"></span>
+        <button class="side-action-btn" tabindex="1" onclick="sincronizarComNuvem()">🔄 Atualizar</button>
+      </div>
+    </div>
+    <div class="cards-grid">
+      <div class="big-card live" tabindex="1" id="card-live" onclick="abrirSecao('live')">
+        <span class="icon">📺</span>
+        <span class="title">Live TV</span>
+      </div>
+      <div class="big-card vod" tabindex="2" id="card-vod" onclick="abrirSecao('vod')">
+        <span class="icon">🎬</span>
+        <span class="title">Movies</span>
+      </div>
+      <div class="big-card series" tabindex="3" id="card-series" onclick="abrirSecao('series')">
+        <span class="icon">🍿</span>
+        <span class="title">Series</span>
+      </div>
+    </div>
+    <div style="display:flex; justify-content:space-between; color:#94a3b8; font-size:13px;">
+      <span>📅 EPG Visível na Lista • ⭐ Segure OK (ou Tecla 0) para Favoritar</span>
+      <span id="server-type-label" style="color:#facc15;">Conectado</span>
+    </div>
+  </div>
+
+  <!-- TELA 3: CATÁLOGO E PLAYER -->
+  <div id="screen-player">
+
+    <div class="model-top-nav">
+      <div class="nav-tabs">
+        <button class="nav-tab" id="tab-home" tabindex="1" onclick="voltarHome()">Home</button>
+        <span class="nav-sep">|</span>
+        <button class="nav-tab" id="tab-live" tabindex="1" onclick="abrirSecao('live')">Live</button>
+        <span class="nav-sep">|</span>
+        <button class="nav-tab" id="tab-vod" tabindex="1" onclick="abrirSecao('vod')">Movies</button>
+        <span class="nav-sep">|</span>
+        <button class="nav-tab" id="tab-series" tabindex="1" onclick="abrirSecao('series')">Series</button>
+        <span class="nav-sep">|</span>
+      </div>
+      <div class="top-search-pill">
+        <span>🔍</span>
+        <input type="text" id="search-input" tabindex="2" placeholder="Search..." oninput="filtrarBuscaLocal()">
+      </div>
+    </div>
+
+    <div class="model-body">
+
+      <div class="col-categories" id="col-cat">
+        <div class="sidebar-brand-box">
+          <div class="play-circle-logo">
+            <div class="play-triangle"></div>
+          </div>
+          <div class="sidebar-actions">
+            <button class="side-action-btn" tabindex="1" id="btn-voltar-home" onclick="acaoBotaoVoltarUnificado()">↩ Back</button>
+            <button class="side-action-btn" tabindex="1" id="btn-focar-busca" onclick="document.getElementById('search-input').focus()">🔍 Search</button>
+          </div>
+        </div>
+        <div class="cat-scroll" id="categories-container"></div>
+      </div>
+
+      <div id="catalog-view">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+          <div class="order-dropdown">
+            <span>⭐ Segure OK (ou Tecla 0) = Favoritar</span>
+          </div>
+          <div class="total-label" id="total-counter-label">All(0)</div>
+        </div>
+        <div class="items-scroll" id="items-container"></div>
+      </div>
+
+      <div id="col-right">
+        <div class="stage-top-bar" id="stage-back-bar">
+          <button class="side-action-btn" tabindex="1" id="btn-voltar-grade" onclick="fecharPalcoVoltarGrade()" style="background:#151c3d; border:1px solid #facc15; padding:6px 14px;">
+            ⬅ Voltar para a Grade de Capas
+          </button>
+          <span id="stage-sec-info" style="color:#facc15; font-size:13px; font-weight:bold;">Reproduzindo</span>
+        </div>
+
+        <div id="netflix-hero">
+          <img id="hero-poster" class="hero-poster" src="" referrerpolicy="no-referrer" onerror="this.src='data:image/svg+xml;utf8,<svg xmlns=%22http://www.w3.org/2000/svg%22 width=%22120%22 height=%22180%22><rect width=%22100%25%22 height=%22100%25%22 fill=%22%23151c3d%22/></svg>'">
+          <div class="hero-details">
+            <div class="hero-badge" id="hero-badge">EM DESTAQUE</div>
+            <div class="hero-title" id="hero-title">Selecione um Título</div>
+            <div class="hero-meta">
+              <span id="hero-rating">⭐ 8.5</span>
+              <span id="hero-genre">Catálogo</span>
+            </div>
+            <div class="hero-plot" id="hero-plot">Selecione a temporada e o episódio abaixo para iniciar.</div>
+          </div>
+        </div>
+
+        <div class="video-wrapper" id="video-box" tabindex="1" onclick="processarToquePlayer(event)">
+          <div id="fs-toast">1x OK/Toque = Pause & Guia EPG • 2x Toque ou Voltar = Sair da Tela Cheia</div>
+          <div id="player-status-overlay">⚡ Carregando...</div>
+
+          <div id="live-epg-osd">
+            <div class="epg-osd-channel" id="epg-osd-title">📺 Canal Selecionado</div>
+            <div class="epg-osd-now" id="epg-osd-now">🔴 Agora: Buscando programação...</div>
+            <div class="epg-osd-next" id="epg-osd-next">⏭ A seguir: --</div>
+          </div>
+
+          <div id="vod-seek-osd">
+            <div class="seek-top-info">
+              <span id="seek-title-label" style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:65%;">Filme / Série</span>
+              <div style="display:flex; align-items:center; gap:10px;">
+                <span class="seek-step-badge" id="seek-delta-badge">+15s</span>
+                <span id="seek-time-label" style="font-family:monospace; color:#facc15;">00:00:00 / 00:00:00</span>
+              </div>
+            </div>
+            <div class="seek-track-bg">
+              <div class="seek-track-fill" id="seek-fill-bar"></div>
+            </div>
+            <div class="seek-hint-row">
+              <span>⏪ Seta Esquerda (-15s)</span>
+              <span>OK = Pause / Play</span>
+              <span>Seta Direita (+15s) ⏩</span>
+            </div>
+          </div>
+
+          <video id="tv-video" playsinline preload="auto"></video>
+        </div>
+
+        <div class="now-playing-bar">
+          <div class="np-top-row">
+            <span id="now-playing" style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:38%;">Selecione um canal ou episódio</span>
+            <div class="player-controls-group">
+              <span class="badge-auto" id="engine-badge">❄️ Auto Eco-Player</span>
+              <button class="side-action-btn" id="btn-fav-atual" style="display:none; font-size:12px; background:#151c3d; border:1px solid #facc15;" tabindex="1" onclick="alternarFavoritoItemAberto()">☆ Favoritar</button>
+              <button class="side-action-btn" id="btn-rw-15" style="display:none; font-size:12px; background:#151c3d;" tabindex="1" onclick="avancarOuVoltarTempoVideo(-15)">⏪ -15s</button>
+              <button class="side-action-btn" id="btn-ff-15" style="display:none; font-size:12px; background:#151c3d;" tabindex="1" onclick="avancarOuVoltarTempoVideo(15)">⏩ +15s</button>
+              <button class="side-action-btn" id="btn-info-epg" style="font-size:12px; background:#151c3d;" tabindex="1" onclick="mostrarBannerEpgTelaCheia(6000)">📅 Guia EPG</button>
+              <button class="side-action-btn" id="btn-aspect" style="font-size:12px; background:#151c3d;" tabindex="1" onclick="alternarProporcaoVideo()">📐 Tela: Preencher</button>
+              <button class="side-action-btn" id="btn-mostrar-capa" style="display:none; font-size:12px;" tabindex="1" onclick="alternarCapaNetflix()">🖼️ Sinopse</button>
+              <button class="btn-fullscreen" tabindex="1" id="btn-fs" onclick="entrarTelaCheia()">⛶ Tela Cheia</button>
+            </div>
+          </div>
+
+          <div class="epg-fixed-box" id="epg-fixed-panel">
+            <div class="epg-line-now" id="epg-bar-now">📅 Programação (EPG): Selecione um canal ao vivo</div>
+            <div class="epg-line-next" id="epg-bar-next">⏭ A seguir: --</div>
+          </div>
+        </div>
+
+        <div id="series-drawer">
+          <div class="seasons-bar" id="seasons-container"></div>
+          <div class="episodes-list" id="episodes-container"></div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <script>
+    const FIREBASE_URL = "https://sempre-na-rua-default-rtdb.firebaseio.com";
+    const FALLBACK_IMG = "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='120' height='160'><rect width='100%' height='100%' fill='%23151c3d'/><text x='50%' y='50%' fill='%2394a3b8' font-size='12' text-anchor='middle'>V7</text></svg>";
+
+    let myMac = localStorage.getItem('prime_device_mac');
+    let myKey = localStorage.getItem('prime_device_key');
+    if (!myMac || !myKey) {
+      const hex = () => Math.floor(Math.random() * 256).toString(16).padStart(2, '0').toUpperCase();
+      myMac = `00:1A:79:${hex()}:${hex()}:${hex()}`;
+      myKey = Math.floor(100000 + Math.random() * 900000).toString();
+      localStorage.setItem('prime_device_mac', myMac);
+      localStorage.setItem('prime_device_key', myKey);
+    }
+
+    document.getElementById('mac-display').innerText = myMac;
+    document.getElementById('key-display').innerText = myKey;
+    document.getElementById('home-mac').innerText = "MAC: " + myMac;
+
+    let dadosAtivacao = null;
+    let secaoAtual = 'live';
+    let nomeCategoriaAtual = 'All';
+    let vendoCategoriaFavoritos = false;
+    let itensDaCategoriaAtual = [];
+    let cacheM3U = [];
+    let infoSerieAtual = null;
+
+    let hls = null;
+    let mpegtsPlayer = null;
+    let timerWatchdog = null;
+    let timerMonitorTermico = null;
+
+    let urlCanalAtual = '';
+    let tituloAtual = '';
+    let itemAbertoNoPlayer = null;
+    let filaPlanosAuto = [];
+    let indicePlanoAtual = 0;
+
+    let ultimoElementoCanalFocado = null;
+    let emTelaCheia = false;
+    let palcoAbertoNoVodOuSerie = false;
+    let ultimoToqueTimestamp = 0;
+    let timerToqueSimples = null;
+    let timerEsconderEpgOsd = null;
+    let timerDebounceFocusEpg = null;
+    const cacheEpgPorCanal = {};
+
+    // FILA LEVE PARA CARREGAR EPG AUTOMÁTICO NOS CANAIS VISÍVEIS DA LISTA
+    let filaEpgLista = [];
+    let processandoFilaEpg = false;
+    let observerEpgLista = null;
+
+    function limparFilaEpgLista() {
+      filaEpgLista = [];
+      if (observerEpgLista) {
+        try { observerEpgLista.disconnect(); } catch (e) {}
+        observerEpgLista = null;
+      }
+    }
+
+    function enfileirarEpgVisivel(streamId, subEl) {
+      if (!streamId || !subEl || !dadosAtivacao || dadosAtivacao.tipo === 'm3u') return;
+      const agoraSeg = Math.floor(Date.now() / 1000);
+      if (cacheEpgPorCanal[streamId] && (agoraSeg - cacheEpgPorCanal[streamId].time < 300)) {
+        subEl.innerText = cacheEpgPorCanal[streamId].resumoCurto;
+        return;
+      }
+      if (!filaEpgLista.some(x => x.streamId === streamId)) {
+        filaEpgLista.push({ streamId, subEl });
+        processarProximoEpgDaFila();
+      }
+    }
+
+    async function processarProximoEpgDaFila() {
+      if (processandoFilaEpg || secaoAtual !== 'live' || filaEpgLista.length === 0) return;
+      processandoFilaEpg = true;
+
+      const tarefa = filaEpgLista.shift();
+      if (tarefa && tarefa.subEl && document.body.contains(tarefa.subEl)) {
+        await carregarEPGApenasParaLista(tarefa.streamId, tarefa.subEl);
+      }
+
+      setTimeout(() => {
+        processandoFilaEpg = false;
+        processarProximoEpgDaFila();
+      }, 160);
+    }
+
+    async function carregarEPGApenasParaLista(streamId, subEl) {
+      if (secaoAtual !== 'live' || !streamId || !dadosAtivacao || dadosAtivacao.tipo === 'm3u') return;
+      const agoraSeg = Math.floor(Date.now() / 1000);
+
+      if (cacheEpgPorCanal[streamId] && (agoraSeg - cacheEpgPorCanal[streamId].time < 300)) {
+        if (subEl) subEl.innerText = cacheEpgPorCanal[streamId].resumoCurto;
+        return;
+      }
+
+      const { username, password } = dadosAtivacao;
+      try {
+        const res = await fetchXtreamComFailover(
+          `player_api.php?username=${username}&password=${password}&action=get_short_epg&stream_id=${streamId}&limit=4`
+        );
+
+        const lista = (res && Array.isArray(res.epg_listings)) ? res.epg_listings : [];
+        if (lista.length === 0) {
+          cacheEpgPorCanal[streamId] = { time: agoraSeg, agora: '📅 Sem guia para este canal', proximo: '⏭ A seguir: --', resumoCurto: 'Ao Vivo' };
+          if (subEl && document.body.contains(subEl)) subEl.innerText = 'Ao Vivo';
+          return;
+        }
+
+        let idxAtual = 0;
+        for (let i = 0; i < lista.length; i++) {
+          const ini = obterTimestampSegundos(lista[i], 'start_timestamp', 'start');
+          const fim = obterTimestampSegundos(lista[i], 'stop_timestamp', 'end');
+          if (ini > 0 && fim > 0 && agoraSeg >= ini && agoraSeg <= fim) {
+            idxAtual = i;
+            break;
+          }
+        }
+
+        const progAgora = lista[idxAtual];
+        const progProx = lista[idxAtual + 1] || null;
+        const tituloAgora = decodificarTextoEPG(progAgora.title) || 'Ao Vivo';
+        const iniAgora = formatarHoraEPG(obterTimestampSegundos(progAgora, 'start_timestamp', 'start'), progAgora.start);
+        const fimAgora = formatarHoraEPG(obterTimestampSegundos(progAgora, 'stop_timestamp', 'end'), progAgora.end);
+        const horarioAgoraStr = (iniAgora && fimAgora) ? `${iniAgora} - ${fimAgora}` : iniAgora;
+
+        const txtAgora = `🔴 Agora ${horarioAgoraStr ? '(' + horarioAgoraStr + ')' : ''}: ${tituloAgora}`;
+        let txtProximo = '⏭ A seguir: Grade em atualização';
+        if (progProx) {
+          const tituloProx = decodificarTextoEPG(progProx.title) || '';
+          const iniProx = formatarHoraEPG(obterTimestampSegundos(progProx, 'start_timestamp', 'start'), progProx.start);
+          const fimProx = formatarHoraEPG(obterTimestampSegundos(progProx, 'stop_timestamp', 'end'), progProx.end);
+          const horarioProxStr = (iniProx && fimProx) ? `${iniProx} - ${fimProx}` : iniProx;
+          if (tituloProx) txtProximo = `⏭ A seguir ${horarioProxStr ? '(' + horarioProxStr + ')' : ''}: ${tituloProx}`;
+        }
+
+        const resumoCurto = `🔴 ${iniAgora ? iniAgora + ' ' : ''}${tituloAgora}`;
+        cacheEpgPorCanal[streamId] = { time: agoraSeg, agora: txtAgora, proximo: txtProximo, resumoCurto };
+
+        if (subEl && document.body.contains(subEl)) {
+          subEl.innerText = resumoCurto;
+        }
+      } catch (e) {
+        if (subEl && document.body.contains(subEl)) subEl.innerText = 'Ao Vivo';
+      }
+    }
+
+    // =========================================================================
+    // SISTEMA DE FAVORITOS (CANAIS, FILMES E SÉRIES SALVOS NA MEMÓRIA LOCAL)
+    // =========================================================================
+    let favoritosSalvos = { live: [], vod: [], series: [] };
+    try {
+      const rawFav = localStorage.getItem('v7primex_favorites_v1');
+      if (rawFav) {
+        const parsed = JSON.parse(rawFav);
+        favoritosSalvos = {
+          live: Array.isArray(parsed.live) ? parsed.live : [],
+          vod: Array.isArray(parsed.vod) ? parsed.vod : [],
+          series: Array.isArray(parsed.series) ? parsed.series : []
+        };
+      }
+    } catch (e) {}
+
+    function salvarFavoritosNoStorage() {
+      try {
+        localStorage.setItem('v7primex_favorites_v1', JSON.stringify(favoritosSalvos));
+      } catch (e) {}
+    }
+
+    function obterChaveUnicaItem(item, secao = secaoAtual) {
+      if (!item) return '';
+      if (secao === 'series') {
+        return String(item.series_id || item.name || item.title || '').trim();
+      }
+      return String(item.stream_id || item.url || item.name || item.title || '').trim();
+    }
+
+    function verificarSeEhFavorito(item, secao = secaoAtual) {
+      const chave = obterChaveUnicaItem(item, secao);
+      if (!chave) return false;
+      const lista = favoritosSalvos[secao] || [];
+      return lista.some(f => obterChaveUnicaItem(f, secao) === chave);
+    }
+
+    function clonarItemParaFavorito(item) {
+      const clone = {
+        name: item.name || item.title || 'Sem título',
+        title: item.title || item.name || 'Sem título',
+        stream_id: item.stream_id || '',
+        series_id: item.series_id || '',
+        stream_icon: item.stream_icon || item.cover || '',
+        cover: item.cover || item.stream_icon || '',
+        rating: item.rating || item.rating_5based || '8.0',
+        container_extension: item.container_extension || 'mp4',
+        plot: item.plot || '',
+        genre: item.genre || '',
+        grupo: item.grupo || '',
+        url: item.url || ''
+      };
+      if (item.isM3USeries) {
+        clone.isM3USeries = true;
+        clone.seasons = item.seasons;
+        clone.totalEps = item.totalEps;
+      }
+      return clone;
+    }
+
+    function atualizarContadorCategoriaFavoritos() {
+      const spanCount = document.getElementById('fav-cat-count');
+      if (spanCount) {
+        const lista = favoritosSalvos[secaoAtual] || [];
+        spanCount.innerText = lista.length;
+      }
+    }
+
+    function atualizarBotaoFavoritoPlayer() {
+      const btn = document.getElementById('btn-fav-atual');
+      if (!btn) return;
+      if (!itemAbertoNoPlayer) {
+        btn.style.display = 'none';
+        return;
+      }
+      btn.style.display = 'inline-flex';
+      const ehFav = verificarSeEhFavorito(itemAbertoNoPlayer, secaoAtual);
+      btn.innerText = ehFav ? '⭐ Favorito' : '☆ Favoritar';
+      btn.style.color = ehFav ? '#facc15' : '#f8fafc';
+    }
+
+    function alternarFavoritoDeUmItem(item, elementoCardOuRow = null) {
+      if (!item) return;
+      const chave = obterChaveUnicaItem(item, secaoAtual);
+      if (!chave) return;
+
+      const lista = favoritosSalvos[secaoAtual] || [];
+      const idx = lista.findIndex(f => obterChaveUnicaItem(f, secaoAtual) === chave);
+      const nome = item.name || item.title || 'Item';
+
+      let virouFavorito = false;
+      if (idx >= 0) {
+        lista.splice(idx, 1);
+        mostrarToastSaida(`🗑️ Removido dos Favoritos: ${nome}`);
+      } else {
+        lista.unshift(clonarItemParaFavorito(item));
+        virouFavorito = true;
+        mostrarToastSaida(`⭐ Adicionado aos Favoritos: ${nome}`);
+      }
+
+      favoritosSalvos[secaoAtual] = lista;
+      salvarFavoritosNoStorage();
+      atualizarContadorCategoriaFavoritos();
+      atualizarBotaoFavoritoPlayer();
+
+      if (elementoCardOuRow) {
+        const starBadge = elementoCardOuRow.querySelector('.fav-star-badge, .live-fav-star');
+        if (starBadge) {
+          starBadge.classList.toggle('is-fav', virouFavorito);
+          starBadge.innerText = virouFavorito ? '★' : '☆';
+        }
+      }
+
+      if (vendoCategoriaFavoritos && !virouFavorito) {
+        itensDaCategoriaAtual = favoritosSalvos[secaoAtual] || [];
+        renderizarListaDeItens(itensDaCategoriaAtual);
+      }
+    }
+
+    function alternarFavoritoItemAberto() {
+      if (!itemAbertoNoPlayer) return;
+      alternarFavoritoDeUmItem(itemAbertoNoPlayer, ultimoElementoCanalFocado);
+    }
+
+    function criarElementoCategoriaFavoritos() {
+      const div = document.createElement('div');
+      div.className = 'cat-item fav-cat-row';
+      div.id = 'cat-item-favoritos';
+      div.tabIndex = 1;
+      const qtd = (favoritosSalvos[secaoAtual] || []).length;
+      div.innerHTML = `<span class="cat-name">⭐ FAVORITOS</span><span class="cat-count" id="fav-cat-count">${qtd}</span>`;
+      div.onclick = () => {
+        document.querySelectorAll('.cat-item').forEach(el => el.classList.remove('active'));
+        div.classList.add('active');
+        vendoCategoriaFavoritos = true;
+        nomeCategoriaAtual = '⭐ Favoritos';
+        ultimoElementoCanalFocado = null;
+        if ((secaoAtual === 'vod' || secaoAtual === 'series') && palcoAbertoNoVodOuSerie) {
+          fecharPalcoVoltarGrade();
+        }
+        itensDaCategoriaAtual = favoritosSalvos[secaoAtual] || [];
+        renderizarListaDeItens(itensDaCategoriaAtual);
+      };
+      return div;
+    }
+
+    let timerLongPressOk = null;
+    let longPressOkAcionado = false;
+
+    document.addEventListener('keyup', (e) => {
+      if (e.key === 'Enter' || e.keyCode === 13) {
+        clearTimeout(timerLongPressOk);
+      }
+    });
+
+    function decodificarTextoEPG(str) {
+      if (!str) return '';
+      const limpo = String(str).trim();
+      if (limpo.includes(' ') && !/^[A-Za-z0-9+/=]+$/.test(limpo)) {
+        return limpo;
+      }
+      try {
+        const binString = window.atob(limpo);
+        const bytes = Uint8Array.from(binString, (m) => m.codePointAt(0));
+        return new TextDecoder('utf-8').decode(bytes);
+      } catch (e) {
+        try {
+          return decodeURIComponent(escape(window.atob(limpo)));
+        } catch (err) {
+          return limpo;
+        }
+      }
+    }
+
+    function obterTimestampSegundos(itemEpg, campoTs, campoDataStr) {
+      if (itemEpg[campoTs] && !isNaN(itemEpg[campoTs])) {
+        return parseInt(itemEpg[campoTs], 10);
+      }
+      if (itemEpg[campoDataStr]) {
+        const parsed = Date.parse(String(itemEpg[campoDataStr]).replace(' ', 'T'));
+        if (!isNaN(parsed)) return Math.floor(parsed / 1000);
+      }
+      return 0;
+    }
+
+    function formatarHoraEPG(tsSegundos, strData) {
+      if (tsSegundos && tsSegundos > 100000) {
+        const d = new Date(tsSegundos * 1000);
+        return d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+      }
+      if (strData && String(strData).includes(' ')) {
+        return String(strData).split(' ')[1].slice(0, 5);
+      }
+      return '';
+    }
+
+    function atualizarTextosEpgNaTela(nomeCanal, linhaAgora, linhaProximo, mostrarPopupVideo = false) {
+      const barNow = document.getElementById('epg-bar-now');
+      const barNext = document.getElementById('epg-bar-next');
+      if (barNow) barNow.innerText = linhaAgora;
+      if (barNext) barNext.innerText = linhaProximo;
+
+      document.getElementById('epg-osd-title').innerText = `📺 ${nomeCanal || tituloAtual || 'Canal ao Vivo'}`;
+      document.getElementById('epg-osd-now').innerText = linhaAgora;
+      document.getElementById('epg-osd-next').innerText = linhaProximo;
+
+      if (mostrarPopupVideo) {
+        mostrarBannerEpgTelaCheia(4500);
+      }
+    }
+
+    function mostrarBannerEpgTelaCheia(duracao = 4500) {
+      if (secaoAtual !== 'live') return;
+      const osd = document.getElementById('live-epg-osd');
+      osd.style.display = 'flex';
+      clearTimeout(timerEsconderEpgOsd);
+      timerEsconderEpgOsd = setTimeout(() => {
+        osd.style.display = 'none';
+      }, duracao);
+    }
+
+    async function carregarEPGDoCanal(streamId, nomeCanal, spanSubElement = null, mostrarPopup = false) {
+      if (secaoAtual !== 'live' || !streamId || !dadosAtivacao) return;
+
+      if (dadosAtivacao.tipo === 'm3u') {
+        atualizarTextosEpgNaTela(nomeCanal, '🔴 Agora: Transmissão ao Vivo (Lista M3U)', '⏭ Guia detalhado disponível no modo Xtream API', mostrarPopup);
+        return;
+      }
+
+      const agoraSeg = Math.floor(Date.now() / 1000);
+
+      if (cacheEpgPorCanal[streamId] && (agoraSeg - cacheEpgPorCanal[streamId].time < 300)) {
+        const c = cacheEpgPorCanal[streamId];
+        if (spanSubElement && c.resumoCurto) spanSubElement.innerText = c.resumoCurto;
+        atualizarTextosEpgNaTela(nomeCanal, c.agora, c.proximo, mostrarPopup);
+        return;
+      }
+
+      const { username, password } = dadosAtivacao;
+      try {
+        let res = await fetchXtreamComFailover(
+          `player_api.php?username=${username}&password=${password}&action=get_short_epg&stream_id=${streamId}&limit=6`
+        );
+
+        let lista = (res && Array.isArray(res.epg_listings)) ? res.epg_listings : [];
+
+        if (lista.length === 0) {
+          const msgSemGuia = '📅 Guia não informado pelo servidor para este canal';
+          atualizarTextosEpgNaTela(nomeCanal, msgSemGuia, '⏭ A seguir: --', mostrarPopup);
+          if (spanSubElement) spanSubElement.innerText = 'Ao Vivo';
+          return;
+        }
+
+        let idxAtual = 0;
+        for (let i = 0; i < lista.length; i++) {
+          const ini = obterTimestampSegundos(lista[i], 'start_timestamp', 'start');
+          const fim = obterTimestampSegundos(lista[i], 'stop_timestamp', 'end');
+          if (ini > 0 && fim > 0 && agoraSeg >= ini && agoraSeg <= fim) {
+            idxAtual = i;
+            break;
+          }
+        }
+
+        const progAgora = lista[idxAtual];
+        const progProx = lista[idxAtual + 1] || null;
+
+        const tituloAgora = decodificarTextoEPG(progAgora.title) || 'Programa ao Vivo';
+        const iniAgora = formatarHoraEPG(obterTimestampSegundos(progAgora, 'start_timestamp', 'start'), progAgora.start);
+        const fimAgora = formatarHoraEPG(obterTimestampSegundos(progAgora, 'stop_timestamp', 'end'), progAgora.end);
+        const horarioAgoraStr = (iniAgora && fimAgora) ? `${iniAgora} - ${fimAgora}` : iniAgora;
+
+        const txtAgora = `🔴 Agora ${horarioAgoraStr ? '(' + horarioAgoraStr + ')' : ''}: ${tituloAgora}`;
+
+        let txtProximo = '⏭ A seguir: Grade em atualização';
+        if (progProx) {
+          const tituloProx = decodificarTextoEPG(progProx.title) || '';
+          const iniProx = formatarHoraEPG(obterTimestampSegundos(progProx, 'start_timestamp', 'start'), progProx.start);
+          const fimProx = formatarHoraEPG(obterTimestampSegundos(progProx, 'stop_timestamp', 'end'), progProx.end);
+          const horarioProxStr = (iniProx && fimProx) ? `${iniProx} - ${fimProx}` : iniProx;
+          if (tituloProx) {
+            txtProximo = `⏭ A seguir ${horarioProxStr ? '(' + horarioProxStr + ')' : ''}: ${tituloProx}`;
+          }
+        }
+
+        const resumoCurto = `🔴 ${iniAgora ? iniAgora + ' ' : ''}${tituloAgora}`;
+        if (spanSubElement) {
+          spanSubElement.innerText = resumoCurto;
+        }
+
+        cacheEpgPorCanal[streamId] = {
+          time: agoraSeg,
+          agora: txtAgora,
+          proximo: txtProximo,
+          resumoCurto: resumoCurto
+        };
+
+        atualizarTextosEpgNaTela(nomeCanal, txtAgora, txtProximo, mostrarPopup);
+      } catch (e) {}
+    }
+
+    const modosProporcao = [
+      { fit: 'fill', label: '📐 Tela: Preencher' },
+      { fit: 'cover', label: '📐 Tela: Zoom Total' },
+      { fit: 'contain', label: '📐 Tela: Original' }
+    ];
+    let indiceProporcaoAtual = 0;
+
+    function alternarProporcaoVideo() {
+      indiceProporcaoAtual = (indiceProporcaoAtual + 1) % modosProporcao.length;
+      const modo = modosProporcao[indiceProporcaoAtual];
+      const video = document.getElementById('tv-video');
+      video.style.objectFit = modo.fit;
+      document.getElementById('btn-aspect').innerText = modo.label;
+      mostrarAvisoPlayer(modo.label, 2000);
+    }
+
+    let timerEsconderSeekOsd = null;
+    let acumuladorSeekSegundos = 0;
+    let timerResetAcumuladorSeek = null;
+
+    function formatarSegundosParaHora(seg) {
+      if (!isFinite(seg) || seg < 0) return "00:00:00";
+      const total = Math.floor(seg);
+      const h = Math.floor(total / 3600);
+      const m = Math.floor((total % 3600) / 60);
+      const s = total % 60;
+      return [h, m, s].map(v => String(v).padStart(2, '0')).join(':');
+    }
+
+    function atualizarInterfaceSeekOsd(mostrar = false) {
+      if (secaoAtual === 'live') return;
+      const video = document.getElementById('tv-video');
+      const osd = document.getElementById('vod-seek-osd');
+      const dur = video.duration;
+      const atual = video.currentTime || 0;
+
+      document.getElementById('seek-title-label').innerText = tituloAtual || 'Reproduzindo';
+
+      if (isFinite(dur) && dur > 0) {
+        const pct = Math.min(100, Math.max(0, (atual / dur) * 100));
+        document.getElementById('seek-fill-bar').style.width = pct + '%';
+        document.getElementById('seek-time-label').innerText = `${formatarSegundosParaHora(atual)} / ${formatarSegundosParaHora(dur)}`;
+      } else {
+        document.getElementById('seek-fill-bar').style.width = '0%';
+        document.getElementById('seek-time-label').innerText = `${formatarSegundosParaHora(atual)} / --:--:--`;
+      }
+
+      if (mostrar) {
+        osd.style.display = 'flex';
+        clearTimeout(timerEsconderSeekOsd);
+        timerEsconderSeekOsd = setTimeout(() => {
+          if (!video.paused) {
+            osd.style.display = 'none';
+          }
+        }, 3200);
+      }
+    }
+
+    function avancarOuVoltarTempoVideo(segundosDelta) {
+      if (secaoAtual === 'live' || !urlCanalAtual) return;
+      const video = document.getElementById('tv-video');
+      if (!video) return;
+
+      const dur = video.duration;
+      let novoTempo = (video.currentTime || 0) + segundosDelta;
+      if (novoTempo < 0) novoTempo = 0;
+      if (isFinite(dur) && dur > 0 && novoTempo > dur - 2) {
+        novoTempo = Math.max(0, dur - 2);
+      }
+
+      try {
+        video.currentTime = novoTempo;
+      } catch (e) {}
+
+      acumuladorSeekSegundos += segundosDelta;
+      const badge = document.getElementById('seek-delta-badge');
+      const sinal = acumuladorSeekSegundos > 0 ? '+' : '';
+      badge.innerText = `${sinal}${acumuladorSeekSegundos}s`;
+      badge.style.display = 'inline-block';
+
+      clearTimeout(timerResetAcumuladorSeek);
+      timerResetAcumuladorSeek = setTimeout(() => {
+        acumuladorSeekSegundos = 0;
+        badge.style.display = 'none';
+      }, 1200);
+
+      atualizarInterfaceSeekOsd(true);
+    }
+
+    let aguardandoSegundoVoltarParaSair = false;
+    let timerSegundoVoltar = null;
+    let ultimoEventoVoltarTs = 0;
+
+    function mostrarToastSaida(msg) {
+      const t = document.getElementById('back-exit-toast');
+      t.innerText = msg;
+      t.style.display = 'block';
+      clearTimeout(t._timer);
+      t._timer = setTimeout(() => { t.style.display = 'none'; }, 2400);
+    }
+
+    function armarAncoraHistorico() {
+      try {
+        window.history.pushState({ v7trap: true }, '', window.location.href);
+      } catch (e) {}
+    }
+
+    function inicializarTravaBotaoVoltar() {
+      try {
+        window.history.replaceState({ v7root: true }, '', window.location.href);
+        for (let i = 0; i < 3; i++) {
+          window.history.pushState({ v7trap: true }, '', window.location.href);
+        }
+      } catch (e) {}
+    }
+
+    function acaoBotaoVoltarUnificado() {
+      const agora = Date.now();
+      if (agora - ultimoEventoVoltarTs < 180) return;
+      ultimoEventoVoltarTs = agora;
+
+      const ativo = document.activeElement;
+      if (ativo && ativo.tagName === 'INPUT') {
+        ativo.blur();
+        const catAtiva = document.querySelector('#categories-container .cat-item.active') || document.querySelector('#categories-container .cat-item');
+        if (catAtiva) catAtiva.focus();
+        armarAncoraHistorico();
+        return;
+      }
+
+      if (emTelaCheia) {
+        sairTelaCheia();
+        armarAncoraHistorico();
+        return;
+      }
+
+      const playerVisivel = document.getElementById('screen-player').style.display === 'flex';
+
+      if (playerVisivel) {
+        if ((secaoAtual === 'vod' || secaoAtual === 'series') && palcoAbertoNoVodOuSerie) {
+          fecharPalcoVoltarGrade();
+          armarAncoraHistorico();
+          return;
+        }
+
+        if (secaoAtual === 'live' && ativo && (ativo.id === 'video-box' || ativo.id === 'btn-fs')) {
+          const canalAlvo = ultimoElementoCanalFocado || document.querySelector('#items-container .item-row.playing') || document.querySelector('#items-container .item-row');
+          if (canalAlvo) {
+            canalAlvo.focus();
+            armarAncoraHistorico();
+            return;
+          }
+        }
+
+        voltarHome();
+        armarAncoraHistorico();
+        return;
+      }
+
+      if (!aguardandoSegundoVoltarParaSair) {
+        aguardandoSegundoVoltarParaSair = true;
+        mostrarToastSaida("🔙 Pressione VOLTAR mais uma vez para fechar o aplicativo");
+        armarAncoraHistorico();
+
+        clearTimeout(timerSegundoVoltar);
+        timerSegundoVoltar = setTimeout(() => {
+          aguardandoSegundoVoltarParaSair = false;
+        }, 2200);
+      } else {
+        clearTimeout(timerSegundoVoltar);
+        mostrarToastSaida("Saindo do aplicativo...");
+        try {
+          window.history.go(-10);
+        } catch (e) {}
+      }
+    }
+
+    window.addEventListener('popstate', () => {
+      if (aguardandoSegundoVoltarParaSair) {
+        return;
+      }
+      acaoBotaoVoltarUnificado();
+    });
+
+    document.addEventListener('focusin', (e) => {
+      if (e.target && typeof e.target.scrollIntoView === 'function') {
+        e.target.scrollIntoView({ behavior: 'auto', block: 'nearest' });
+      }
+    });
+
+    function mostrarAvisoPlayer(texto, duracao = 2500) {
+      const box = document.getElementById('player-status-overlay');
+      box.innerText = texto;
+      box.style.display = 'block';
+      clearTimeout(box._t);
+      if (duracao > 0) {
+        box._t = setTimeout(() => { box.style.display = 'none'; }, duracao);
+      }
+    }
+
+    function abrirPalcoDireito() {
+      palcoAbertoNoVodOuSerie = true;
+      armarAncoraHistorico();
+      if (secaoAtual === 'vod' || secaoAtual === 'series') {
+        document.getElementById('catalog-view').style.display = 'none';
+        document.getElementById('stage-back-bar').style.display = 'flex';
+        document.getElementById('btn-rw-15').style.display = 'inline-flex';
+        document.getElementById('btn-ff-15').style.display = 'inline-flex';
+        document.getElementById('btn-info-epg').style.display = 'none';
+        document.getElementById('epg-fixed-panel').style.display = 'none';
+      } else {
+        document.getElementById('stage-back-bar').style.display = 'none';
+        document.getElementById('btn-rw-15').style.display = 'none';
+        document.getElementById('btn-ff-15').style.display = 'none';
+        document.getElementById('btn-info-epg').style.display = 'inline-flex';
+        document.getElementById('epg-fixed-panel').style.display = 'flex';
+      }
+      document.getElementById('col-right').style.display = 'flex';
+    }
+
+    function fecharPalcoVoltarGrade() {
+      sairTelaCheia();
+      limparInstanciasDeVideo();
+      palcoAbertoNoVodOuSerie = false;
+      document.getElementById('vod-seek-osd').style.display = 'none';
+      document.getElementById('live-epg-osd').style.display = 'none';
+      document.getElementById('col-right').style.display = 'none';
+      document.getElementById('catalog-view').style.display = 'flex';
+      if (ultimoElementoCanalFocado) {
+        setTimeout(() => ultimoElementoCanalFocado.focus(), 60);
+      }
+    }
+
+    function atualizarHeroNetflix({ titulo, capa, sinopse, nota, genero, tipoBadge }) {
+      const hero = document.getElementById('netflix-hero');
+      const videoBox = document.getElementById('video-box');
+      const btnCapa = document.getElementById('btn-mostrar-capa');
+
+      hero.style.display = 'flex';
+      if (secaoAtual === 'series') {
+        videoBox.style.display = 'none';
+      }
+      btnCapa.style.display = 'inline-flex';
+
+      document.getElementById('hero-poster').src = capa || FALLBACK_IMG;
+      document.getElementById('hero-badge').innerText = tipoBadge || (secaoAtual === 'series' ? '🍿 SERIES' : '🎬 MOVIE');
+      document.getElementById('hero-title').innerText = titulo || 'Sem Título';
+      document.getElementById('hero-rating').innerText = `⭐ ${nota || '8.5'}`;
+      document.getElementById('hero-genre').innerText = genero || 'HD';
+      document.getElementById('hero-plot').innerText = sinopse || 'Selecione a temporada e clique no episódio abaixo para iniciar a reprodução.';
+    }
+
+    function alternarCapaNetflix() {
+      const hero = document.getElementById('netflix-hero');
+      const videoBox = document.getElementById('video-box');
+      if (hero.style.display === 'none') {
+        hero.style.display = 'flex';
+        if (secaoAtual === 'series') videoBox.style.display = 'none';
+      } else {
+        hero.style.display = 'none';
+        videoBox.style.display = 'flex';
+      }
+    }
+
+    function executarPausePlayIsolado() {
+      const video = document.getElementById('tv-video');
+      if (!urlCanalAtual) return;
+      if (video.paused) {
+        video.play().catch(() => {});
+        mostrarAvisoPlayer("▶ Reproduzindo", 1200);
+        atualizarInterfaceSeekOsd(true);
+        mostrarBannerEpgTelaCheia(4000);
+      } else {
+        video.pause();
+        mostrarAvisoPlayer("⏸ Pausado (Aperte OK para continuar)", 0);
+        atualizarInterfaceSeekOsd(true);
+        mostrarBannerEpgTelaCheia(8000);
+      }
+    }
+
+    function processarToquePlayer(e) {
+      if (e) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+      const agora = Date.now();
+      const diff = agora - ultimoToqueTimestamp;
+      ultimoToqueTimestamp = agora;
+
+      if (diff < 420) {
+        clearTimeout(timerToqueSimples);
+        if (emTelaCheia) {
+          sairTelaCheia();
+        } else {
+          entrarTelaCheia();
+        }
+      } else {
+        timerToqueSimples = setTimeout(() => {
+          executarPausePlayIsolado();
+        }, 400);
+      }
+    }
+
+    function entrarTelaCheia() {
+      if (!urlCanalAtual) return;
+      armarAncoraHistorico();
+      document.getElementById('netflix-hero').style.display = 'none';
+      const vBox = document.getElementById('video-box');
+      vBox.style.display = 'flex';
+      emTelaCheia = true;
+      document.body.classList.add('modo-tela-cheia');
+
+      setTimeout(() => vBox.focus(), 50);
+
+      const toast = document.getElementById('fs-toast');
+      toast.style.opacity = '1';
+      setTimeout(() => { toast.style.opacity = '0'; }, 3000);
+      atualizarInterfaceSeekOsd(true);
+      mostrarBannerEpgTelaCheia(4500);
+    }
+
+    function sairTelaCheia() {
+      if (!emTelaCheia) return;
+      emTelaCheia = false;
+      document.body.classList.remove('modo-tela-cheia');
+      document.getElementById('live-epg-osd').style.display = 'none';
+
+      if (ultimoElementoCanalFocado) {
+        setTimeout(() => ultimoElementoCanalFocado.focus(), 80);
+      }
+    }
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' || e.key === 'Backspace' || e.key === 'GoBack' || e.key === 'BrowserBack' || e.keyCode === 4 || e.keyCode === 27) {
+        const ativo = document.activeElement;
+        if (ativo && ativo.tagName === 'INPUT' && e.key === 'Backspace') {
+          return;
+        }
+        e.preventDefault();
+        e.stopPropagation();
+        acaoBotaoVoltarUnificado();
+        return;
+      }
+
+      const ativo = document.activeElement;
+
+      if (ativo && (ativo.classList.contains('poster-card') || ativo.classList.contains('item-row'))) {
+        if (e.key === '0' || e.key === 'f' || e.key === 'F' || e.key === 'ColorF2Yellow' || e.keyCode === 405 || e.keyCode === 82) {
+          e.preventDefault();
+          e.stopPropagation();
+          if (ativo._itemData) alternarFavoritoDeUmItem(ativo._itemData, ativo);
+          return;
+        }
+        if ((e.key === 'Enter' || e.keyCode === 13) && !e.repeat) {
+          longPressOkAcionado = false;
+          clearTimeout(timerLongPressOk);
+          timerLongPressOk = setTimeout(() => {
+            longPressOkAcionado = true;
+            if (ativo._itemData) alternarFavoritoDeUmItem(ativo._itemData, ativo);
+          }, 850);
+        }
+      }
+
+      if (emTelaCheia || (ativo && ativo.id === 'video-box')) {
+        if (e.key === 'ArrowRight' || e.key === 'MediaFastForward') {
+          if (secaoAtual !== 'live') {
+            e.preventDefault();
+            e.stopPropagation();
+            avancarOuVoltarTempoVideo(15);
+            return;
+          } else {
+            e.preventDefault();
+            mostrarBannerEpgTelaCheia(5000);
+            return;
+          }
+        }
+        if (e.key === 'ArrowLeft' || e.key === 'MediaRewind') {
+          if (secaoAtual !== 'live') {
+            e.preventDefault();
+            e.stopPropagation();
+            avancarOuVoltarTempoVideo(-15);
+            return;
+          } else if (emTelaCheia) {
+            e.preventDefault();
+            mostrarBannerEpgTelaCheia(5000);
+            return;
+          }
+        }
+        if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+          if (emTelaCheia) {
+            e.preventDefault();
+            alternarProporcaoVideo();
+            mostrarBannerEpgTelaCheia(5000);
+            return;
+          }
+        }
+      }
+
+      if (emTelaCheia) {
+        if (e.key === 'Enter' || e.key === ' ') {
+          processarToquePlayer(e);
+          return;
+        }
+        if (e.key === 'MediaPlayPause') {
+          executarPausePlayIsolado();
+          e.preventDefault();
+          return;
+        }
+        return;
+      }
+
+      if (!ativo) return;
+
+      if (ativo.classList.contains('big-card')) {
+        const homeCards = Array.from(document.querySelectorAll('#screen-home .big-card'));
+        const hIdx = homeCards.indexOf(ativo);
+        if (e.key === 'ArrowRight' && hIdx + 1 < homeCards.length) {
+          e.preventDefault();
+          homeCards[hIdx + 1].focus();
+          return;
+        }
+        if (e.key === 'ArrowLeft' && hIdx - 1 >= 0) {
+          e.preventDefault();
+          homeCards[hIdx - 1].focus();
+          return;
+        }
+      }
+
+      if (ativo.classList.contains('poster-card')) {
+        const cards = Array.from(document.querySelectorAll('#items-container .poster-card'));
+        const idx = cards.indexOf(ativo);
+        if (idx === -1) return;
+
+        const colunas = window.innerHeight <= 520 ? 4 : 5;
+
+        if (e.key === 'ArrowRight') {
+          e.preventDefault();
+          e.stopPropagation();
+          if (idx + 1 < cards.length) cards[idx + 1].focus();
+          return;
+        }
+
+        if (e.key === 'ArrowLeft') {
+          e.preventDefault();
+          e.stopPropagation();
+          if (idx % colunas !== 0 && idx - 1 >= 0) {
+            cards[idx - 1].focus();
+          } else {
+            const catAtiva = document.querySelector('#categories-container .cat-item.active') || document.querySelector('#categories-container .cat-item');
+            if (catAtiva) catAtiva.focus();
+          }
+          return;
+        }
+
+        if (e.key === 'ArrowDown') {
+          e.preventDefault();
+          e.stopPropagation();
+          if (idx + colunas < cards.length) cards[idx + colunas].focus();
+          else if (cards.length > 0) cards[cards.length - 1].focus();
+          return;
+        }
+
+        if (e.key === 'ArrowUp') {
+          e.preventDefault();
+          e.stopPropagation();
+          if (idx - colunas >= 0) {
+            cards[idx - colunas].focus();
+          } else {
+            const tabAtiva = document.querySelector('.model-top-nav .nav-tab.active') || document.getElementById('tab-home');
+            if (tabAtiva) tabAtiva.focus();
+          }
+          return;
+        }
+      }
+
+      if (ativo.classList.contains('cat-item')) {
+        const cats = Array.from(document.querySelectorAll('#categories-container .cat-item'));
+        const cIdx = cats.indexOf(ativo);
+
+        if (e.key === 'ArrowDown') {
+          e.preventDefault();
+          if (cIdx + 1 < cats.length) cats[cIdx + 1].focus();
+          return;
+        }
+        if (e.key === 'ArrowUp') {
+          e.preventDefault();
+          if (cIdx - 1 >= 0) cats[cIdx - 1].focus();
+          else document.getElementById('btn-voltar-home').focus();
+          return;
+        }
+        if (e.key === 'ArrowRight') {
+          e.preventDefault();
+          const alvoDireita = ultimoElementoCanalFocado && document.body.contains(ultimoElementoCanalFocado)
+            ? ultimoElementoCanalFocado
+            : (document.querySelector('#items-container .poster-card') || document.querySelector('#items-container .item-row'));
+          if (alvoDireita) alvoDireita.focus();
+          return;
+        }
+      }
+
+      if (ativo.classList.contains('item-row')) {
+        const rows = Array.from(document.querySelectorAll('#items-container .item-row'));
+        const rIdx = rows.indexOf(ativo);
+
+        if (e.key === 'ArrowDown') {
+          e.preventDefault();
+          if (rIdx + 1 < rows.length) rows[rIdx + 1].focus();
+          return;
+        }
+        if (e.key === 'ArrowUp') {
+          e.preventDefault();
+          if (rIdx - 1 >= 0) rows[rIdx - 1].focus();
+          return;
+        }
+        if (e.key === 'ArrowLeft') {
+          e.preventDefault();
+          const catAtiva = document.querySelector('#categories-container .cat-item.active') || document.querySelector('#categories-container .cat-item');
+          if (catAtiva) catAtiva.focus();
+          return;
+        }
+        if (e.key === 'ArrowRight') {
+          e.preventDefault();
+          document.getElementById('video-box').focus();
+          return;
+        }
+      }
+
+      if (ativo.classList.contains('season-btn')) {
+        const sBtns = Array.from(document.querySelectorAll('#seasons-container .season-btn'));
+        const sIdx = sBtns.indexOf(ativo);
+        if (e.key === 'ArrowRight' && sIdx + 1 < sBtns.length) {
+          e.preventDefault();
+          sBtns[sIdx + 1].focus();
+          return;
+        }
+        if (e.key === 'ArrowLeft') {
+          e.preventDefault();
+          if (sIdx - 1 >= 0) sBtns[sIdx - 1].focus();
+          else document.getElementById('btn-voltar-grade').focus();
+          return;
+        }
+        if (e.key === 'ArrowDown') {
+          e.preventDefault();
+          const primeiroEp = document.querySelector('#episodes-container .ep-card');
+          if (primeiroEp) primeiroEp.focus();
+          return;
+        }
+        if (e.key === 'ArrowUp') {
+          e.preventDefault();
+          document.getElementById('btn-voltar-grade').focus();
+          return;
+        }
+      }
+
+      if (ativo.classList.contains('ep-card')) {
+        const eps = Array.from(document.querySelectorAll('#episodes-container .ep-card'));
+        const eIdx = eps.indexOf(ativo);
+        if (e.key === 'ArrowRight' && eIdx + 1 < eps.length) {
+          e.preventDefault();
+          eps[eIdx + 1].focus();
+          return;
+        }
+        if (e.key === 'ArrowLeft') {
+          e.preventDefault();
+          if (eIdx - 1 >= 0) eps[eIdx - 1].focus();
+          else document.getElementById('btn-voltar-grade').focus();
+          return;
+        }
+        if (e.key === 'ArrowUp' && eIdx < 3) {
+          e.preventDefault();
+          const btnTemp = document.querySelector('#seasons-container .season-btn.active') || document.querySelector('#seasons-container .season-btn');
+          if (btnTemp) btnTemp.focus();
+          return;
+        }
+      }
+
+      if (ativo.classList.contains('nav-tab')) {
+        const tabs = Array.from(document.querySelectorAll('.model-top-nav .nav-tab'));
+        const tIdx = tabs.indexOf(ativo);
+        if (e.key === 'ArrowRight') {
+          e.preventDefault();
+          if (tIdx + 1 < tabs.length) tabs[tIdx + 1].focus();
+          else document.getElementById('search-input').focus();
+          return;
+        }
+        if (e.key === 'ArrowLeft' && tIdx - 1 >= 0) {
+          e.preventDefault();
+          tabs[tIdx - 1].focus();
+          return;
+        }
+        if (e.key === 'ArrowDown') {
+          e.preventDefault();
+          const primeiroCard = document.querySelector('#items-container .poster-card') || document.querySelector('#items-container .item-row');
+          if (primeiroCard) primeiroCard.focus();
+          return;
+        }
+      }
+    });
+
+    async function sincronizarComNuvem() {
+      const msg = document.getElementById('sync-msg');
+      msg.style.color = "#fbbf24";
+      msg.innerText = "⏳ Conectando ao painel na nuvem...";
+
+      const macLimpo = myMac.replace(/[^A-Z0-9]/gi, '_').toUpperCase();
+      const ts = Date.now();
+
+      try {
+        const [resDevice, resGlobal] = await Promise.all([
+          fetch(`${FIREBASE_URL}/devices/${macLimpo}.json?t=${ts}`),
+          fetch(`${FIREBASE_URL}/global_servers.json?t=${ts}`)
+        ]);
+
+        const dados = await resDevice.json();
+        const servidoresGlobais = await resGlobal.json();
+
+        if (!dados) {
+          await fetch(`${FIREBASE_URL}/devices/${macLimpo}.json`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ mac: myMac, deviceKey: myKey, status: "aguardando", seenAt: new Date().toISOString() })
+          });
+          msg.style.color = "#d8b4fe";
+          msg.innerText = "📡 Aparelho conectado! Abra o Painel Web e clique no MAC para ativar.";
+          return;
+        }
+
+        const temXtream = dados.username && dados.password;
+        const temM3U = dados.m3u && dados.m3u.trim().length > 5;
+
+        if (!temXtream && !temM3U) {
+          msg.style.color = "#facc15";
+          msg.innerText = "📡 Aparelho reconhecido! Falta preencher os dados no Painel Web.";
+          return;
+        }
+
+        if (dados.modoConexao === 'xtream_global' || !dados.server) {
+          if (servidoresGlobais && servidoresGlobais.srv1 && servidoresGlobais.srv1.main) {
+            dados.server = servidoresGlobais.srv1.main;
+            dados.serverBackup = servidoresGlobais.srv1.backup || '';
+          }
+        }
+
+        if (dados.tipo === 'm3u' && dados.m3u && dados.m3u.includes('get.php') && dados.m3u.includes('username=')) {
+          try {
+            const matchOrigin = dados.m3u.match(/^(https?:\/\/[^\/]+)/i);
+            const u = new URL(dados.m3u);
+            const usr = u.searchParams.get('username');
+            const pwd = u.searchParams.get('password');
+            if (usr && pwd) {
+              dados.server = matchOrigin ? matchOrigin[1] : `${u.protocol}//${u.host}`;
+              dados.username = usr;
+              dados.password = pwd;
+              dados.tipo = 'xtream';
+            }
+          } catch (err) {}
+        }
+
+        if (dados.server) {
+          dados.server = dados.server.trim().replace(/\/+$/, '');
+        }
+
+        dadosAtivacao = dados;
+        document.getElementById('server-type-label').innerText = "EPG Automático + Favoritos Ativo";
+        document.getElementById('screen-mac').style.display = 'none';
+        document.getElementById('screen-home').style.display = 'flex';
+        inicializarTravaBotaoVoltar();
+        setTimeout(() => document.getElementById('card-live').focus(), 200);
+      } catch (e) {
+        msg.style.color = "#f87171";
+        msg.innerText = "❌ Erro de conexão: " + e.message;
+      }
+    }
+
+    async function fetchXtreamComFailover(caminhoQuery) {
+      let urlPrincipal = `${dadosAtivacao.server}/${caminhoQuery}`;
+      try {
+        const r = await fetch(urlPrincipal);
+        if (r.ok) return await r.json();
+      } catch (e) {}
+
+      if (dadosAtivacao.serverBackup) {
+        dadosAtivacao.server = dadosAtivacao.serverBackup.trim().replace(/\/+$/, '');
+        const rBackup = await fetch(`${dadosAtivacao.server}/${caminhoQuery}`);
+        return await rBackup.json();
+      }
+      throw new Error("Servidor IPTV não respondeu.");
+    }
+
+    async function abrirSecao(secao) {
+      secaoAtual = secao;
+      vendoCategoriaFavoritos = false;
+      palcoAbertoNoVodOuSerie = false;
+      ultimoElementoCanalFocado = null;
+      itemAbertoNoPlayer = null;
+      aguardandoSegundoVoltarParaSair = false;
+      limparFilaEpgLista();
+      armarAncoraHistorico();
+      limparInstanciasDeVideo();
+      atualizarBotaoFavoritoPlayer();
+
+      document.getElementById('screen-home').style.display = 'none';
+      document.getElementById('screen-player').style.display = 'flex';
+      document.getElementById('search-input').value = '';
+      document.getElementById('vod-seek-osd').style.display = 'none';
+      document.getElementById('live-epg-osd').style.display = 'none';
+
+      document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
+      if (secao === 'live') document.getElementById('tab-live').classList.add('active');
+      if (secao === 'vod') document.getElementById('tab-vod').classList.add('active');
+      if (secao === 'series') document.getElementById('tab-series').classList.add('active');
+
+      if (secao === 'live') {
+        document.getElementById('catalog-view').style.width = '355px';
+        document.getElementById('catalog-view').style.flex = 'none';
+        document.getElementById('catalog-view').style.display = 'flex';
+        document.getElementById('col-right').style.display = 'flex';
+        document.getElementById('stage-back-bar').style.display = 'none';
+        document.getElementById('series-drawer').style.display = 'none';
+        document.getElementById('netflix-hero').style.display = 'none';
+        document.getElementById('video-box').style.display = 'flex';
+        document.getElementById('btn-rw-15').style.display = 'none';
+        document.getElementById('btn-ff-15').style.display = 'none';
+        document.getElementById('btn-info-epg').style.display = 'inline-flex';
+        document.getElementById('epg-fixed-panel').style.display = 'flex';
+      } else {
+        document.getElementById('catalog-view').style.flex = '1';
+        document.getElementById('catalog-view').style.width = 'auto';
+        document.getElementById('catalog-view').style.display = 'flex';
+        document.getElementById('col-right').style.display = 'none';
+        document.getElementById('series-drawer').style.display = (secao === 'series') ? 'flex' : 'none';
+        document.getElementById('netflix-hero').style.display = (secao === 'series') ? 'flex' : 'none';
+        document.getElementById('video-box').style.display = (secao === 'series') ? 'none' : 'flex';
+        document.getElementById('btn-info-epg').style.display = 'none';
+        document.getElementById('epg-fixed-panel').style.display = 'none';
+      }
+
+      document.getElementById('btn-mostrar-capa').style.display = 'none';
+      document.getElementById('seasons-container').innerHTML = '';
+      document.getElementById('episodes-container').innerHTML = '';
+
+      if (dadosAtivacao.tipo === 'm3u') {
+        await carregarCategoriasM3U();
+      } else {
+        await carregarCategoriasXtream(secao);
+      }
+    }
+
+    async function carregarCategoriasXtream(secao) {
+      const catContainer = document.getElementById('categories-container');
+      const itemsContainer = document.getElementById('items-container');
+      catContainer.innerHTML = '<p style="padding:14px; color:#cbd5e1;">Loading...</p>';
+      itemsContainer.innerHTML = '';
+
+      const { username, password } = dadosAtivacao;
+      const actionMap = { live: 'get_live_categories', vod: 'get_vod_categories', series: 'get_series_categories' };
+
+      try {
+        const categorias = await fetchXtreamComFailover(`player_api.php?username=${username}&password=${password}&action=${actionMap[secao]}`);
+        catContainer.innerHTML = '';
+
+        const favDiv = criarElementoCategoriaFavoritos();
+        catContainer.appendChild(favDiv);
+
+        if (!Array.isArray(categorias) || categorias.length === 0) {
+          return;
+        }
+
+        let primeiraCatDiv = null;
+        categorias.forEach((cat, index) => {
+          const div = document.createElement('div');
+          div.className = 'cat-item' + (index === 0 ? ' active' : '');
+          div.tabIndex = 1;
+          div.innerHTML = `<span class="cat-name">${cat.category_name}</span><span class="cat-count"></span>`;
+          div.onclick = () => selecionarCategoriaXtream(cat.category_id, div, cat.category_name);
+          catContainer.appendChild(div);
+          if (index === 0) primeiraCatDiv = div;
+        });
+
+        if (primeiraCatDiv) {
+          primeiraCatDiv.focus();
+          selecionarCategoriaXtream(categorias[0].category_id, primeiraCatDiv, categorias[0].category_name);
+        }
+      } catch (e) {
+        catContainer.innerHTML = '<p style="padding:14px; color:#f87171;">Network error.</p>';
+      }
+    }
+
+    async function selecionarCategoriaXtream(categoryId, elementoCat, catName) {
+      document.querySelectorAll('.cat-item').forEach(el => el.classList.remove('active'));
+      if (elementoCat) elementoCat.classList.add('active');
+      vendoCategoriaFavoritos = false;
+      nomeCategoriaAtual = catName || 'All';
+      ultimoElementoCanalFocado = null;
+      limparFilaEpgLista();
+
+      if ((secaoAtual === 'vod' || secaoAtual === 'series') && palcoAbertoNoVodOuSerie) {
+        fecharPalcoVoltarGrade();
+      }
+
+      const itemsContainer = document.getElementById('items-container');
+      itemsContainer.innerHTML = '<p style="padding:14px; color:#cbd5e1;">Loading titles...</p>';
+
+      const { username, password } = dadosAtivacao;
+      const actionMap = { live: 'get_live_streams', vod: 'get_vod_streams', series: 'get_series' };
+
+      try {
+        const lista = await fetchXtreamComFailover(`player_api.php?username=${username}&password=${password}&action=${actionMap[secaoAtual]}&category_id=${categoryId}`);
+        itensDaCategoriaAtual = Array.isArray(lista) ? lista : [];
+        if (elementoCat) {
+          const countSpan = elementoCat.querySelector('.cat-count');
+          if (countSpan) countSpan.innerText = itensDaCategoriaAtual.length;
+        }
+        renderizarListaDeItens(itensDaCategoriaAtual);
+      } catch (e) {
+        itemsContainer.innerHTML = '<p style="padding:14px; color:#f87171;">Error loading items.</p>';
+      }
+    }
+
+    function extrairIdEpisodioXtream(ep) {
+      if (!ep) return '';
+      if (ep.id !== undefined && ep.id !== null && String(ep.id).trim() !== '') return String(ep.id).trim();
+      if (ep.stream_id !== undefined && ep.stream_id !== null && String(ep.stream_id).trim() !== '') return String(ep.stream_id).trim();
+      if (ep.episode_id !== undefined && ep.episode_id !== null && String(ep.episode_id).trim() !== '') return String(ep.episode_id).trim();
+      if (ep.info) {
+        if (ep.info.id) return String(ep.info.id).trim();
+        if (ep.info.stream_id) return String(ep.info.stream_id).trim();
+      }
+      for (const k of Object.keys(ep)) {
+        const v = ep[k];
+        if ((typeof v === 'number' || typeof v === 'string') && /^\d{3,}$/.test(String(v).trim())) {
+          return String(v).trim();
+        }
+      }
+      return '';
+    }
+
+    function criarPlanosAutoHibridoItem(item) {
+      if (item.url) return criarPlanosAPartirDeUrl(item.url);
+      const { server, username, password } = dadosAtivacao;
+      const id = item.stream_id;
+
+      if (secaoAtual === 'live') {
+        return [
+          { engine: 'native', url: `${server}/live/${username}/${password}/${id}.m3u8`, label: 'HW Frio Anti-Freeze' },
+          { engine: 'hls', url: `${server}/live/${username}/${password}/${id}.m3u8`, label: 'HLS Eco-Light' },
+          { engine: 'mpegts', url: `${server}/live/${username}/${password}/${id}.ts`, label: 'TS Eco-Light' }
+        ];
+      }
+      if (secaoAtual === 'vod') {
+        const ext = (item.container_extension || 'mp4').replace(/^\./, '').toLowerCase();
+        return filtrarPlanosDuplicados([
+          { engine: 'native', url: `${server}/movie/${username}/${password}/${id}.${ext}`, label: `Filme ${ext.toUpperCase()}` },
+          { engine: 'native', url: `${server}/movie/${username}/${password}/${id}.mp4`, label: 'Filme MP4' },
+          { engine: 'hls', url: `${server}/movie/${username}/${password}/${id}.m3u8`, label: 'Filme HLS' }
+        ]);
+      }
+      return [];
+    }
+
+    function criarPlanosAutoHibridoEpisodioXtream(ep) {
+      if (ep.direct_source && ep.direct_source.startsWith('http')) {
+        return criarPlanosAPartirDeUrl(ep.direct_source);
+      }
+      const { server, username, password } = dadosAtivacao;
+      const streamId = extrairIdEpisodioXtream(ep);
+
+      let rawExt = ep.container_extension || (ep.info && ep.info.container_extension) || 'mp4';
+      const ext = String(rawExt).replace(/^\./, '').trim().toLowerCase() || 'mp4';
+
+      return filtrarPlanosDuplicados([
+        { engine: 'native', url: `${server}/movie/${username}/${password}/${streamId}.${ext}`, label: `VOD ${ext.toUpperCase()}` },
+        { engine: 'native', url: `${server}/series/${username}/${password}/${streamId}.${ext}`, label: `Series ${ext.toUpperCase()}` },
+        { engine: 'native', url: `${server}/series/${username}/${password}/${streamId}.mp4`, label: 'Series MP4' },
+        { engine: 'hls', url: `${server}/series/${username}/${password}/${streamId}.m3u8`, label: 'Series HLS' },
+        { engine: 'mpegts_mp4', url: `${server}/movie/${username}/${password}/${streamId}.${ext}`, label: 'MSE Transcode' }
+      ]);
+    }
+
+    function criarPlanosAPartirDeUrl(urlOriginal) {
+      const planos = [];
+      if (urlOriginal.includes('.m3u8')) {
+        planos.push({ engine: 'native', url: urlOriginal, label: 'HW Frio Anti-Freeze' });
+        planos.push({ engine: 'hls', url: urlOriginal, label: 'HLS Eco-Light' });
+        planos.push({ engine: 'mpegts', url: urlOriginal.replace(/\.m3u8$/i, '.ts'), label: 'TS Eco-Light' });
+      } else if (urlOriginal.endsWith('.ts')) {
+        planos.push({ engine: 'native', url: urlOriginal.replace(/\.ts$/i, '.m3u8'), label: 'HW Frio Anti-Freeze' });
+        planos.push({ engine: 'hls', url: urlOriginal.replace(/\.ts$/i, '.m3u8'), label: 'HLS Eco-Light' });
+        planos.push({ engine: 'mpegts', url: urlOriginal, label: 'TS Eco-Light' });
+      } else {
+        planos.push({ engine: 'native', url: urlOriginal, label: 'Interno Direto' });
+        planos.push({ engine: 'mpegts_mp4', url: urlOriginal, label: 'Interno MSE' });
+        planos.push({ engine: 'native', url: urlOriginal.replace(/\.mkv$/i, '.mp4'), label: 'Interno MP4' });
+        planos.push({ engine: 'hls', url: urlOriginal.replace(/\.(mp4|mkv)$/i, '.m3u8'), label: 'Interno HLS' });
+      }
+      return filtrarPlanosDuplicados(planos);
+    }
+
+    function filtrarPlanosDuplicados(lista) {
+      const vistos = new Set();
+      return lista.filter(p => {
+        const chave = `${p.engine}|${p.url}`;
+        if (vistos.has(chave)) return false;
+        vistos.add(chave);
+        return true;
+      });
+    }
+
+    function renderizarListaDeItens(lista) {
+      limparFilaEpgLista();
+      const container = document.getElementById('items-container');
+      container.innerHTML = '';
+      document.getElementById('total-counter-label').innerText = `${nomeCategoriaAtual}(${lista.length})`;
+
+      if (lista.length === 0) {
+        const msgVazio = vendoCategoriaFavoritos
+          ? '⭐ Você ainda não marcou nenhum favorito nesta seção. Segure o botão OK por 1 segundo (ou aperte 0) em cima de qualquer canal, filme ou série!'
+          : 'Nenhum título encontrado.';
+        container.innerHTML = `<p style="padding:18px; color:#facc15; font-size:14px; line-height:1.5;">${msgVazio}</p>`;
+        return;
+      }
+
+      const ehPosterGrade = (secaoAtual === 'series' || secaoAtual === 'vod');
+
+      if (ehPosterGrade) {
+        const grid = document.createElement('div');
+        grid.className = 'poster-grid-5';
+
+        lista.slice(0, 80).forEach(item => {
+          const nome = item.name || item.title || 'Sem título';
+          const logo = item.stream_icon || item.cover || FALLBACK_IMG;
+          const notaBruta = item.rating || item.rating_5based || '7.8';
+          const notaTexto = String(notaBruta).slice(0, 5);
+          const planos = criarPlanosAutoHibridoItem(item);
+          const ehFav = verificarSeEhFavorito(item, secaoAtual);
+
+          const card = document.createElement('div');
+          card.className = 'poster-card';
+          card.tabIndex = 1;
+          card._itemData = item;
+          card.onfocus = () => { ultimoElementoCanalFocado = card; };
+          card.innerHTML = `
+            <div class="poster-img-box">
+              <img src="${logo}" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.onerror=null;this.src='${FALLBACK_IMG}'">
+              <div class="fav-star-badge ${ehFav ? 'is-fav' : ''}" title="Adicionar/Remover Favorito">${ehFav ? '★' : '☆'}</div>
+              <div class="rating-blue-badge">${notaTexto}</div>
+            </div>
+            <div class="poster-title-bar">${nome}</div>
+          `;
+
+          const starBtn = card.querySelector('.fav-star-badge');
+          starBtn.onclick = (ev) => {
+            ev.preventDefault();
+            ev.stopPropagation();
+            alternarFavoritoDeUmItem(item, card);
+          };
+
+          card.onclick = (e) => {
+            if (e) e.preventDefault();
+            if (longPressOkAcionado) {
+              longPressOkAcionado = false;
+              return;
+            }
+            ultimoElementoCanalFocado = card;
+            itemAbertoNoPlayer = item;
+            atualizarBotaoFavoritoPlayer();
+            abrirPalcoDireito();
+
+            if (secaoAtual === 'series') {
+              if (item.isM3USeries) {
+                carregarTemporadasSerieM3U(item);
+              } else {
+                carregarTemporadasDaSerie(item);
+              }
+              return;
+            }
+
+            if (secaoAtual === 'vod') {
+              atualizarHeroNetflix({
+                titulo: nome, capa: logo,
+                sinopse: item.plot || 'Reprodução iniciada.',
+                nota: notaTexto, genero: 'Movie', tipoBadge: '🎬 MOVIE'
+              });
+              document.getElementById('netflix-hero').style.display = 'none';
+              document.getElementById('video-box').style.display = 'flex';
+              iniciarAutoHibrido(planos, nome);
+              setTimeout(() => document.getElementById('video-box').focus(), 100);
+            }
+          };
+
+          grid.appendChild(card);
+        });
+
+        container.appendChild(grid);
+      } else {
+        // Inicia observador leve para preencher o EPG dos canais visíveis automaticamente
+        if ('IntersectionObserver' in window && dadosAtivacao && dadosAtivacao.tipo !== 'm3u') {
+          observerEpgLista = new IntersectionObserver((entries) => {
+            entries.forEach(entry => {
+              if (entry.isIntersecting) {
+                const el = entry.target;
+                if (el._streamId && el._subEl) {
+                  enfileirarEpgVisivel(el._streamId, el._subEl);
+                }
+                observerEpgLista.unobserve(el);
+              }
+            });
+          }, { root: container, threshold: 0.1 });
+        }
+
+        lista.slice(0, 80).forEach((item, index) => {
+          const nome = item.name || item.title || 'Sem título';
+          const logo = item.stream_icon || item.cover || FALLBACK_IMG;
+          const planos = criarPlanosAutoHibridoItem(item);
+          const urlsDesteItem = planos.map(p => p.url);
+          const cached = item.stream_id && cacheEpgPorCanal[item.stream_id]
+            ? cacheEpgPorCanal[item.stream_id].resumoCurto
+            : (dadosAtivacao && dadosAtivacao.tipo !== 'm3u' ? '⏳ Carregando guia...' : 'Ao Vivo');
+          const ehFav = verificarSeEhFavorito(item, 'live');
+
+          const row = document.createElement('div');
+          row.className = 'item-row' + (urlsDesteItem.includes(urlCanalAtual) ? ' playing' : '');
+          row.tabIndex = 1;
+          row._itemData = item;
+          row.innerHTML = `
+            <img class="thumb-live" src="${logo}" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.onerror=null;this.src='${FALLBACK_IMG}'">
+            <div style="flex:1; overflow:hidden;">
+              <div class="item-title">${nome}</div>
+              <div class="item-epg-sub">${cached}</div>
+            </div>
+            <div class="live-fav-star ${ehFav ? 'is-fav' : ''}" title="Favoritar Canal">${ehFav ? '★' : '☆'}</div>
+          `;
+
+          const subEl = row.querySelector('.item-epg-sub');
+          const starLive = row.querySelector('.live-fav-star');
+
+          row._streamId = item.stream_id;
+          row._subEl = subEl;
+
+          if (observerEpgLista) {
+            observerEpgLista.observe(row);
+          } else if (index < 12 && item.stream_id) {
+            enfileirarEpgVisivel(item.stream_id, subEl);
+          }
+
+          starLive.onclick = (ev) => {
+            ev.preventDefault();
+            ev.stopPropagation();
+            alternarFavoritoDeUmItem(item, row);
+          };
+
+          row.onfocus = () => {
+            ultimoElementoCanalFocado = row;
+            clearTimeout(timerDebounceFocusEpg);
+            timerDebounceFocusEpg = setTimeout(() => {
+              carregarEPGDoCanal(item.stream_id, nome, subEl, false);
+            }, 350);
+          };
+
+          row.onclick = (e) => {
+            if (e) e.preventDefault();
+            if (longPressOkAcionado) {
+              longPressOkAcionado = false;
+              return;
+            }
+            ultimoElementoCanalFocado = row;
+            itemAbertoNoPlayer = item;
+            atualizarBotaoFavoritoPlayer();
+            if (row.classList.contains('playing') && urlsDesteItem.includes(urlCanalAtual)) {
+              entrarTelaCheia();
+              return;
+            }
+            document.querySelectorAll('.item-row').forEach(el => el.classList.remove('playing'));
+            row.classList.add('playing');
+            iniciarAutoHibrido(planos, nome);
+            carregarEPGDoCanal(item.stream_id, nome, subEl, true);
+          };
+
+          container.appendChild(row);
+        });
+      }
+    }
+
+    async function carregarTemporadasDaSerie(itemSerie) {
+      const seriesId = itemSerie.series_id;
+      const nomeSerie = itemSerie.name || itemSerie.title || 'Série';
+      const capaInicial = itemSerie.cover || itemSerie.stream_icon || FALLBACK_IMG;
+
+      atualizarHeroNetflix({
+        titulo: nomeSerie,
+        capa: capaInicial,
+        sinopse: itemSerie.plot || 'Carregando episódios...',
+        nota: itemSerie.rating || '8.8',
+        genero: itemSerie.genre || 'Series',
+        tipoBadge: '🍿 SERIES'
+      });
+
+      const seasonsBar = document.getElementById('seasons-container');
+      const epContainer = document.getElementById('episodes-container');
+      document.getElementById('now-playing').innerText = `🍿 ${nomeSerie}`;
+      seasonsBar.innerHTML = '<span style="color:#facc15; font-size:13px;">Carregando temporadas...</span>';
+      epContainer.innerHTML = '';
+
+      const { username, password } = dadosAtivacao;
+      try {
+        infoSerieAtual = await fetchXtreamComFailover(`player_api.php?username=${username}&password=${password}&action=get_series_info&series_id=${seriesId}`);
+
+        const info = infoSerieAtual.info || {};
+        atualizarHeroNetflix({
+          titulo: info.name || nomeSerie,
+          capa: info.cover || capaInicial,
+          sinopse: info.plot || itemSerie.plot || 'Escolha o episódio abaixo para assistir.',
+          nota: info.rating || itemSerie.rating || '9.0',
+          genero: info.genre || itemSerie.genre || 'Series',
+          tipoBadge: '🍿 SERIES'
+        });
+
+        const episodesObj = infoSerieAtual.episodes || {};
+        const numerosTemporadas = Object.keys(episodesObj);
+
+        seasonsBar.innerHTML = '';
+        if (numerosTemporadas.length === 0) {
+          seasonsBar.innerHTML = '<span style="color:#f87171;">Nenhum episódio disponível.</span>';
+          return;
+        }
+
+        numerosTemporadas.forEach((numTemp, idx) => {
+          const listaTeste = episodesObj[numTemp];
+          if (!listaTeste || (Array.isArray(listaTeste) && listaTeste.length === 0)) return;
+
+          const btn = document.createElement('button');
+          btn.className = 'season-btn' + (idx === 0 ? ' active' : '');
+          btn.tabIndex = 1;
+          btn.innerText = `Temporada ${numTemp}`;
+          btn.onclick = () => mostrarEpisodiosDaTemporada(numTemp, btn, nomeSerie);
+          seasonsBar.appendChild(btn);
+        });
+
+        if (seasonsBar.firstChild) {
+          mostrarEpisodiosDaTemporada(numerosTemporadas[0], seasonsBar.firstChild, nomeSerie);
+          setTimeout(() => seasonsBar.firstChild.focus(), 100);
+        }
+      } catch (e) {
+        seasonsBar.innerHTML = '<span style="color:#f87171;">Erro ao carregar episódios.</span>';
+      }
+    }
+
+    function mostrarEpisodiosDaTemporada(numTemp, btnClicado, nomeSerie) {
+      document.querySelectorAll('.season-btn').forEach(b => b.classList.remove('active'));
+      if (btnClicado) btnClicado.classList.add('active');
+
+      const epContainer = document.getElementById('episodes-container');
+      epContainer.innerHTML = '';
+
+      const rawEps = (infoSerieAtual.episodes && infoSerieAtual.episodes[numTemp]) || [];
+      const listaEpisodios = Array.isArray(rawEps) ? rawEps : Object.values(rawEps);
+
+      listaEpisodios.forEach((ep, index) => {
+        const epNum = ep.episode_num || (index + 1);
+        const epTitle = ep.title || `Episódio ${epNum}`;
+        const extInfo = (ep.container_extension || (ep.info && ep.info.container_extension) || 'mp4').toUpperCase();
+        const planosEp = criarPlanosAutoHibridoEpisodioXtream(ep);
+        const urlsEp = planosEp.map(p => p.url);
+
+        const card = document.createElement('div');
+        card.className = 'ep-card' + (urlsEp.includes(urlCanalAtual) ? ' playing' : '');
+        card.tabIndex = 1;
+        card.innerHTML = `
+          <div class="ep-num">T${numTemp} • Ep ${epNum} (${extInfo})</div>
+          <div class="ep-name">${epTitle}</div>
+        `;
+
+        card.onclick = (e) => {
+          if (e) e.preventDefault();
+          if (card.classList.contains('playing') && urlsEp.includes(urlCanalAtual)) {
+            entrarTelaCheia();
+            return;
+          }
+
+          document.querySelectorAll('.ep-card').forEach(c => c.classList.remove('playing'));
+          card.classList.add('playing');
+
+          document.getElementById('netflix-hero').style.display = 'none';
+          document.getElementById('video-box').style.display = 'flex';
+
+          iniciarAutoHibrido(planosEp, `${nomeSerie} - T${numTemp}:E${epNum}`);
+        };
+
+        card.ondblclick = (e) => { e.preventDefault(); entrarTelaCheia(); };
+        epContainer.appendChild(card);
+      });
+    }
+
+    function carregarTemporadasSerieM3U(serieM3U) {
+      atualizarHeroNetflix({
+        titulo: serieM3U.name,
+        capa: serieM3U.cover,
+        sinopse: `Série com ${serieM3U.totalEps} episódios disponíveis.`,
+        nota: '8.9',
+        genero: serieM3U.grupo || 'Series',
+        tipoBadge: '🍿 SERIES'
+      });
+
+      const seasonsBar = document.getElementById('seasons-container');
+      seasonsBar.innerHTML = '';
+      const temporadas = Object.keys(serieM3U.seasons);
+
+      temporadas.forEach((numTemp, idx) => {
+        const btn = document.createElement('button');
+        btn.className = 'season-btn' + (idx === 0 ? ' active' : '');
+        btn.tabIndex = 1;
+        btn.innerText = `Temporada ${numTemp}`;
+        btn.onclick = () => mostrarEpisodiosM3U(serieM3U, numTemp, btn);
+        seasonsBar.appendChild(btn);
+      });
+
+      if (seasonsBar.firstChild) {
+        mostrarEpisodiosM3U(serieM3U, temporadas[0], seasonsBar.firstChild);
+        setTimeout(() => seasonsBar.firstChild.focus(), 100);
+      }
+    }
+
+    function mostrarEpisodiosM3U(serieM3U, numTemp, btnClicado) {
+      document.querySelectorAll('.season-btn').forEach(b => b.classList.remove('active'));
+      if (btnClicado) btnClicado.classList.add('active');
+
+      const epContainer = document.getElementById('episodes-container');
+      epContainer.innerHTML = '';
+      const eps = serieM3U.seasons[numTemp] || [];
+
+      eps.forEach(ep => {
+        const planosEp = criarPlanosAPartirDeUrl(ep.url);
+        const urlsEp = planosEp.map(p => p.url);
+
+        const card = document.createElement('div');
+        card.className = 'ep-card' + (urlsEp.includes(urlCanalAtual) ? ' playing' : '');
+        card.tabIndex = 1;
+        card.innerHTML = `
+          <div class="ep-num">Temporada ${numTemp} • Ep ${ep.epNum}</div>
+          <div class="ep-name">${ep.name}</div>
+        `;
+        card.onclick = (e) => {
+          if (e) e.preventDefault();
+          if (card.classList.contains('playing') && urlsEp.includes(urlCanalAtual)) {
+            entrarTelaCheia();
+            return;
+          }
+          document.querySelectorAll('.ep-card').forEach(c => c.classList.remove('playing'));
+          card.classList.add('playing');
+          document.getElementById('netflix-hero').style.display = 'none';
+          document.getElementById('video-box').style.display = 'flex';
+          iniciarAutoHibrido(planosEp, ep.name);
+        };
+        card.ondblclick = (e) => { e.preventDefault(); entrarTelaCheia(); };
+        epContainer.appendChild(card);
+      });
+    }
+
+    async function carregarCategoriasM3U() {
+      const catContainer = document.getElementById('categories-container');
+      catContainer.innerHTML = '<p style="padding:12px; color:#cbd5e1;">Lendo M3U...</p>';
+
+      try {
+        if (cacheM3U.length === 0) {
+          let texto = dadosAtivacao.m3u;
+          if (texto.startsWith('http')) {
+            const res = await fetch(texto);
+            texto = await res.text();
+          }
+          cacheM3U = parseTextoM3U(texto);
+        }
+
+        let baseSecao = cacheM3U.filter(i => i.tipoDetectado === secaoAtual);
+        if (baseSecao.length === 0) baseSecao = cacheM3U;
+
+        if (secaoAtual === 'series') {
+          baseSecao = agruparSeriesM3U(baseSecao);
+        }
+
+        const grupos = ['All', ...new Set(baseSecao.map(item => item.grupo))];
+        catContainer.innerHTML = '';
+
+        const favDiv = criarElementoCategoriaFavoritos();
+        catContainer.appendChild(favDiv);
+
+        let primeiraCatDiv = null;
+        grupos.forEach((g, idx) => {
+          const qtd = (g === 'All') ? baseSecao.length : baseSecao.filter(i => i.grupo === g).length;
+          const div = document.createElement('div');
+          div.className = 'cat-item' + (idx === 0 ? ' active' : '');
+          div.tabIndex = 1;
+          div.innerHTML = `<span class="cat-name">${g}</span><span class="cat-count">${qtd}</span>`;
+          div.onclick = () => {
+            document.querySelectorAll('.cat-item').forEach(el => el.classList.remove('active'));
+            div.classList.add('active');
+            vendoCategoriaFavoritos = false;
+            nomeCategoriaAtual = g;
+            ultimoElementoCanalFocado = null;
+            if ((secaoAtual === 'vod' || secaoAtual === 'series') && palcoAbertoNoVodOuSerie) {
+              fecharPalcoVoltarGrade();
+            }
+            itensDaCategoriaAtual = (g === 'All') ? baseSecao : baseSecao.filter(i => i.grupo === g);
+            renderizarListaDeItens(itensDaCategoriaAtual);
+          };
+          catContainer.appendChild(div);
+          if (idx === 0) primeiraCatDiv = div;
+        });
+
+        if (primeiraCatDiv) {
+          primeiraCatDiv.focus();
+          nomeCategoriaAtual = 'All';
+          itensDaCategoriaAtual = baseSecao;
+          renderizarListaDeItens(itensDaCategoriaAtual);
+        }
+      } catch (e) {
+        catContainer.innerHTML = '<p style="padding:14px; color:#f87171;">Erro M3U.</p>';
+      }
+    }
+
+    function parseTextoM3U(texto) {
+      const linhas = texto.split('\n');
+      const resultado = [];
+      let atual = null;
+      for (let l of linhas) {
+        l = l.trim();
+        if (l.startsWith('#EXTINF:')) {
+          const nome = l.split(',').pop().trim();
+          const grupo = (l.match(/group-title="([^"]+)"/i) || [])[1] || 'Canais';
+          const logo = (l.match(/tvg-logo="([^"]+)"/i) || [])[1] || '';
+          atual = { name: nome, grupo, stream_icon: logo, url: '', tipoDetectado: 'live' };
+        } else if (l.startsWith('http') && atual) {
+          atual.url = l;
+          const gLow = atual.grupo.toLowerCase();
+          const nLow = atual.name.toLowerCase();
+          if (l.includes('/series/') || gLow.includes('serie') || gLow.includes('série') || /s\d+\s*e\d+/i.test(nLow)) {
+            atual.tipoDetectado = 'series';
+          } else if (l.includes('/movie/') || gLow.includes('filme') || gLow.includes('vod')) {
+            atual.tipoDetectado = 'vod';
+          }
+          resultado.push(atual);
+          atual = null;
+        }
+      }
+      return resultado;
+    }
+
+    function agruparSeriesM3U(listaEps) {
+      const mapa = {};
+      listaEps.forEach(item => {
+        const match = item.name.match(/^(.*?)\s*[-\s]*S(\d+)\s*E(\d+)/i);
+        const nomeSerie = match ? match[1].trim() : item.name.replace(/\s*\d+$/, '').trim();
+        const numTemp = match ? parseInt(match[2], 10) : 1;
+        const numEp = match ? parseInt(match[3], 10) : 1;
+
+        if (!mapa[nomeSerie]) {
+          mapa[nomeSerie] = {
+            name: nomeSerie,
+            grupo: item.grupo,
+            cover: item.stream_icon,
+            isM3USeries: true,
+            seasons: {},
+            totalEps: 0
+          };
+        }
+        if (!mapa[nomeSerie].seasons[numTemp]) mapa[nomeSerie].seasons[numTemp] = [];
+        mapa[nomeSerie].seasons[numTemp].push({ name: item.name, url: item.url, epNum: numEp });
+        mapa[nomeSerie].totalEps++;
+      });
+      return Object.values(mapa);
+    }
+
+    function filtrarBuscaLocal() {
+      const termo = document.getElementById('search-input').value.toLowerCase();
+      const filtrados = itensDaCategoriaAtual.filter(i => (i.name || i.title || '').toLowerCase().includes(termo));
+      renderizarListaDeItens(filtrados);
+    }
+
+    function limparInstanciasDeVideo() {
+      clearTimeout(timerWatchdog);
+      clearInterval(timerMonitorTermico);
+      if (hls) {
+        try { hls.stopLoad(); hls.detachMedia(); hls.destroy(); } catch (e) {}
+        hls = null;
+      }
+      if (mpegtsPlayer) {
+        try { mpegtsPlayer.pause(); mpegtsPlayer.unload(); mpegtsPlayer.detachMediaElement(); mpegtsPlayer.destroy(); } catch (e) {}
+        mpegtsPlayer = null;
+      }
+      const video = document.getElementById('tv-video');
+      video.onerror = null;
+      video.onplaying = null;
+      video.onloadeddata = null;
+      video.onwaiting = null;
+      video.onstalled = null;
+      video.pause();
+      video.removeAttribute('src');
+      video.load();
+    }
+
+    function iniciarAutoHibrido(planos, titulo) {
+      if (!planos || planos.length === 0) return;
+      limparInstanciasDeVideo();
+      filaPlanosAuto = planos;
+      indicePlanoAtual = 0;
+      tituloAtual = titulo;
+      setTimeout(() => {
+        executarPlanoAutoAtual();
+      }, 200);
+    }
+
+    function avancarProximoPlanoAuto(codigoErro = '') {
+      if (indicePlanoAtual + 1 < filaPlanosAuto.length) {
+        indicePlanoAtual++;
+        setTimeout(() => executarPlanoAutoAtual(), 200);
+      } else {
+        mostrarAvisoPlayer(`⚡ Reconectando sinal automático (${codigoErro})...`, 3000);
+        indicePlanoAtual = 0;
+        setTimeout(() => executarPlanoAutoAtual(), 2000);
+      }
+    }
+
+    function executarPlanoAutoAtual() {
+      limparInstanciasDeVideo();
+
+      const plano = filaPlanosAuto[indicePlanoAtual];
+      if (!plano) return;
+
+      urlCanalAtual = plano.url;
+      document.getElementById('now-playing').innerText = `▶ ${tituloAtual}`;
+      document.getElementById('engine-badge').innerText = `❄️ ${plano.label}`;
+
+      const video = document.getElementById('tv-video');
+      video.style.objectFit = modosProporcao[indiceProporcaoAtual].fit;
+      mostrarAvisoPlayer(`⚡ Conectando (${plano.label})...`, 2500);
+
+      let jaAvancou = false;
+      const pularAutomaticamenteParaSegundaOpcao = (motivo = '') => {
+        if (jaAvancou) return;
+        jaAvancou = true;
+        avancarProximoPlanoAuto(motivo);
+      };
+
+      video.onplaying = () => {
+        clearTimeout(timerWatchdog);
+        mostrarAvisoPlayer(`✅ Estável (${plano.label})`, 1500);
+        if (secaoAtual !== 'live') {
+          atualizarInterfaceSeekOsd(true);
+        } else {
+          mostrarBannerEpgTelaCheia(4500);
+        }
+      };
+
+      if (plano.engine === 'native') {
+        video.src = plano.url;
+
+        let recuperacoesNativas = 0;
+        let ultimoTempoNat = -1;
+        let travasNat = 0;
+
+        if (secaoAtual === 'live') {
+          timerMonitorTermico = setInterval(() => {
+            if (!video.paused && urlCanalAtual) {
+              if (video.currentTime === ultimoTempoNat) {
+                travasNat++;
+                if (travasNat === 1) {
+                  recuperacoesNativas++;
+                  if (recuperacoesNativas <= 3) {
+                    const srcAtual = video.src;
+                    video.src = srcAtual;
+                    video.play().catch(() => {});
+                  } else {
+                    pularAutomaticamenteParaSegundaOpcao('AUTO_HLS_ECO');
+                  }
+                } else if (travasNat >= 3) {
+                  pularAutomaticamenteParaSegundaOpcao('NAT_STALL');
+                }
+              } else {
+                ultimoTempoNat = video.currentTime;
+                travasNat = 0;
+              }
+            }
+          }, 4000);
+        }
+
+        video.onerror = () => {
+          pularAutomaticamenteParaSegundaOpcao('HW_FALLBACK');
+        };
+
+        const playPromise = video.play();
+        if (playPromise !== undefined) {
+          playPromise.catch((err) => {
+            if (err && err.name === 'NotSupportedError') {
+              pularAutomaticamenteParaSegundaOpcao('NOT_SUPPORTED');
+            }
+          });
+        }
+
+        timerWatchdog = setTimeout(() => {
+          if (video.readyState === 0 && video.networkState === 3) {
+            pularAutomaticamenteParaSegundaOpcao('TIMEOUT');
+          }
+        }, 8000);
+        return;
+      }
+
+      if (plano.engine === 'hls' && typeof Hls !== 'undefined' && Hls.isSupported()) {
+        hls = new Hls({
+          enableWorker: false,
+          lowLatencyMode: false,
+          capLevelToPlayerSize: true,
+          liveSyncDurationCount: 3,
+          liveMaxLatencyDurationCount: 8,
+          backBufferLength: 2,
+          maxBufferLength: 12,
+          maxMaxBufferLength: 18,
+          maxBufferHole: 2.0,
+          manifestLoadingTimeOut: 12000,
+          manifestLoadingMaxRetry: 3,
+          fragLoadingTimeOut: 15000,
+          fragLoadingMaxRetry: 4
+        });
+
+        hls.loadSource(plano.url);
+        hls.attachMedia(video);
+
+        hls.on(Hls.Events.MANIFEST_PARSED, () => {
+          video.play().catch(() => pularAutomaticamenteParaSegundaOpcao('HLS_PLAY'));
+        });
+
+        let tentativasHls = 0;
+        hls.on(Hls.Events.ERROR, (ev, data) => {
+          if (data.fatal) {
+            if (data.type === Hls.ErrorTypes.NETWORK_ERROR && tentativasHls < 3) {
+              tentativasHls++;
+              setTimeout(() => { if (hls) hls.startLoad(); }, 800);
+            } else if (data.type === Hls.ErrorTypes.MEDIA_ERROR && tentativasHls < 2) {
+              tentativasHls++;
+              hls.recoverMediaError();
+            } else {
+              pularAutomaticamenteParaSegundaOpcao('HLS_FALLBACK');
+            }
+          }
+        });
+
+        timerWatchdog = setTimeout(() => { if (video.readyState < 1) pularAutomaticamenteParaSegundaOpcao('HLS_TIMEOUT'); }, 9000);
+        return;
+      }
+
+      if ((plano.engine === 'mpegts' || plano.engine === 'mpegts_mp4') && typeof mpegts !== 'undefined' && mpegts.isSupported()) {
+        try {
+          const tipoStream = plano.engine === 'mpegts_mp4' ? 'mp4' : 'mpegts';
+          mpegtsPlayer = mpegts.createPlayer(
+            { type: tipoStream, isLive: secaoAtual === 'live', url: plano.url, cors: true },
+            {
+              enableWorker: false,
+              enableStashBuffer: false,
+              autoCleanupSourceBuffer: true,
+              autoCleanupMaxBackwardDuration: 6,
+              autoCleanupMinBackwardDuration: 3
+            }
+          );
+          mpegtsPlayer.attachMediaElement(video);
+          mpegtsPlayer.load();
+          mpegtsPlayer.play().catch(() => pularAutomaticamenteParaSegundaOpcao('MSE'));
+          mpegtsPlayer.on(mpegts.Events.ERROR, () => pularAutomaticamenteParaSegundaOpcao('MSE_ERR'));
+          timerWatchdog = setTimeout(() => { if (video.readyState < 1) pularAutomaticamenteParaSegundaOpcao('TS_TIMEOUT'); }, 9000);
+          return;
+        } catch (err) {
+          pularAutomaticamenteParaSegundaOpcao('MSE_EX');
+          return;
+        }
+      }
+    }
+
+    function voltarHome() {
+      limparFilaEpgLista();
+      sairTelaCheia();
+      limparInstanciasDeVideo();
+      urlCanalAtual = '';
+      itemAbertoNoPlayer = null;
+      palcoAbertoNoVodOuSerie = false;
+      aguardandoSegundoVoltarParaSair = false;
+      document.getElementById('vod-seek-osd').style.display = 'none';
+      document.getElementById('live-epg-osd').style.display = 'none';
+      document.getElementById('screen-player').style.display = 'none';
+      document.getElementById('screen-home').style.display = 'flex';
+      setTimeout(() => document.getElementById('card-live').focus(), 200);
+    }
+
+    inicializarTravaBotaoVoltar();
+    sincronizarComNuvem();
+  </script>
+</body>
+</html>
