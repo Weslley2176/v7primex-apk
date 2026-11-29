@@ -267,7 +267,7 @@
       background: rgba(234, 179, 8, 0.12); color: #facc15; border-bottom: 1px solid rgba(250, 204, 21, 0.3);
     }
     .cat-item span.cat-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 175px; }
-    .cat-item span.cat-count { color: #94a3b8; font-size: 12px; font-weight: 800; margin-left: 6px; }
+    .cat-item span.cat-count { color: #94a3b8; font-size: 12px; font-weight: 800; margin-left: 6px; flex-shrink: 0; }
     .cat-item.fav-cat-row span.cat-count { color: #facc15; }
     .cat-item.active { border: 2px solid #eab308; background: #151c3d; color: #fff; }
     .cat-item:focus { border: 2px solid #facc15; background: #1e293b; color: #fff; outline: none; }
@@ -533,7 +533,7 @@
   <!-- TELA 1: ATIVAÇÃO MAC -->
   <div id="screen-mac">
     <div class="rx-logo">V7PRIMEX</div>
-    <div class="rx-tag">V32 • LIVE STREAM CONTÍNUO + EPG + FAVORITOS</div>
+    <div class="rx-tag">V33 • CONTAGEM SALVA NAS CATEGORIAS + ANTI-FREEZE</div>
     <p style="color:#cbd5e1; font-size:14px;">Ative o seu MAC e Chave no Painel Master:</p>
     <div class="mac-box">
       <div style="font-size:12px; color:#38bdf8; font-weight:bold;">MAC ADDRESS</div>
@@ -845,6 +845,111 @@
         }
       } catch (e) {
         if (subEl && document.body.contains(subEl)) subEl.innerText = 'Ao Vivo';
+      }
+    }
+
+    // =========================================================================
+    // PERSISTÊNCIA DA QUANTIDADE DE CANAIS, FILMES E SÉRIES POR CATEGORIA
+    // =========================================================================
+    let calculoContadoresEmAndamento = {};
+
+    function obterChaveStorageContadores(secao) {
+      const srv = (dadosAtivacao && dadosAtivacao.server) ? dadosAtivacao.server : 'default';
+      const usr = (dadosAtivacao && dadosAtivacao.username) ? dadosAtivacao.username : 'user';
+      return `v7_cat_counts_${srv}_${usr}_${secao}`.replace(/[^a-zA-Z0-9_]/g, '_');
+    }
+
+    function lerContadoresCategoriasSalvos(secao) {
+      try {
+        const raw = localStorage.getItem(obterChaveStorageContadores(secao));
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === 'object') return parsed;
+        }
+      } catch (e) {}
+      return {};
+    }
+
+    function salvarContadoresCategorias(secao, mapaContadores) {
+      try {
+        localStorage.setItem(obterChaveStorageContadores(secao), JSON.stringify(mapaContadores));
+      } catch (e) {}
+    }
+
+    function atualizarBadgeContadorCategoria(secao, categoryId, quantidade) {
+      const cid = String(categoryId);
+      const mapa = lerContadoresCategoriasSalvos(secao);
+      mapa[cid] = quantidade;
+      salvarContadoresCategorias(secao, mapa);
+
+      if (secaoAtual === secao) {
+        const span = document.querySelector(`.cat-item[data-cat-id="${cid}"] .cat-count`);
+        if (span) span.innerText = quantidade;
+      }
+    }
+
+    async function calcularContadoresTodasCategorias(secao, categorias) {
+      if (!dadosAtivacao || dadosAtivacao.tipo === 'm3u' || !Array.isArray(categorias) || categorias.length === 0) return;
+      if (calculoContadoresEmAndamento[secao]) return;
+      calculoContadoresEmAndamento[secao] = true;
+
+      try {
+        const { username, password } = dadosAtivacao;
+        const streamActionMap = { live: 'get_live_streams', vod: 'get_vod_streams', series: 'get_series' };
+        const action = streamActionMap[secao];
+
+        try {
+          const todosItens = await fetchXtreamComFailover(`player_api.php?username=${username}&password=${password}&action=${action}`);
+          if (Array.isArray(todosItens) && todosItens.length > 0) {
+            const contagem = {};
+            categorias.forEach(c => { contagem[String(c.category_id)] = 0; });
+
+            todosItens.forEach(item => {
+              const idsDoItem = new Set();
+              if (Array.isArray(item.category_ids) && item.category_ids.length > 0) {
+                item.category_ids.forEach(cid => {
+                  if (cid !== null && cid !== undefined) idsDoItem.add(String(cid));
+                });
+              } else if (item.category_id !== null && item.category_id !== undefined) {
+                idsDoItem.add(String(item.category_id));
+              }
+              idsDoItem.forEach(cid => {
+                contagem[cid] = (contagem[cid] || 0) + 1;
+              });
+            });
+
+            salvarContadoresCategorias(secao, contagem);
+
+            if (secaoAtual === secao) {
+              Object.keys(contagem).forEach(cid => {
+                const span = document.querySelector(`.cat-item[data-cat-id="${cid}"] .cat-count`);
+                if (span) span.innerText = contagem[cid];
+              });
+            }
+            return;
+          }
+        } catch (e) {}
+
+        const mapaAtual = lerContadoresCategoriasSalvos(secao);
+        const tamanhoLote = 4;
+        for (let i = 0; i < categorias.length; i += tamanhoLote) {
+          const lote = categorias.slice(i, i + tamanhoLote);
+          await Promise.all(lote.map(async (cat) => {
+            const cid = String(cat.category_id);
+            try {
+              const listaCat = await fetchXtreamComFailover(`player_api.php?username=${username}&password=${password}&action=${action}&category_id=${cid}`);
+              const qtd = Array.isArray(listaCat) ? listaCat.length : 0;
+              mapaAtual[cid] = qtd;
+              if (secaoAtual === secao) {
+                const span = document.querySelector(`.cat-item[data-cat-id="${cid}"] .cat-count`);
+                if (span) span.innerText = qtd;
+              }
+            } catch (err) {}
+          }));
+          salvarContadoresCategorias(secao, mapaAtual);
+        }
+      } finally {
+        calculoContadoresEmAndamento[secao] = false;
       }
     }
 
@@ -1808,6 +1913,9 @@
       if (typeof window.limparCacheLista === 'function') {
         await window.limparCacheLista();
       }
+      ['live', 'vod', 'series'].forEach(sec => {
+        try { localStorage.removeItem(obterChaveStorageContadores(sec)); } catch (e) {}
+      });
       cacheM3U = [];
       mostrarToastSaida("🔄 Cache limpo! Sincronizando servidor...");
       await sincronizarComNuvem();
@@ -1877,7 +1985,7 @@
         }
 
         dadosAtivacao = dados;
-        document.getElementById('server-type-label').innerText = "Live Anti-Freeze + Sync Ativo";
+        document.getElementById('server-type-label').innerText = "Contagem Salva + Anti-Freeze Ativo";
         document.getElementById('screen-mac').style.display = 'none';
         document.getElementById('screen-home').style.display = 'flex';
         inicializarTravaBotaoVoltar();
@@ -1982,12 +2090,16 @@
           return;
         }
 
+        const contadoresSalvos = lerContadoresCategoriasSalvos(secao);
         let primeiraCatDiv = null;
         categorias.forEach((cat, index) => {
+          const catIdStr = String(cat.category_id);
+          const qtdInicial = contadoresSalvos[catIdStr] !== undefined ? contadoresSalvos[catIdStr] : '...';
           const div = document.createElement('div');
           div.className = 'cat-item' + (index === 0 ? ' active' : '');
           div.tabIndex = 1;
-          div.innerHTML = `<span class="cat-name">${cat.category_name}</span><span class="cat-count"></span>`;
+          div.dataset.catId = catIdStr;
+          div.innerHTML = `<span class="cat-name">${cat.category_name}</span><span class="cat-count">${qtdInicial}</span>`;
           div.onclick = () => selecionarCategoriaXtream(cat.category_id, div, cat.category_name);
           catContainer.appendChild(div);
           if (index === 0) primeiraCatDiv = div;
@@ -1997,6 +2109,8 @@
           primeiraCatDiv.focus();
           selecionarCategoriaXtream(categorias[0].category_id, primeiraCatDiv, categorias[0].category_name);
         }
+
+        calcularContadoresTodasCategorias(secao, categorias);
       } catch (e) {
         catContainer.innerHTML = '<p style="padding:14px; color:#f87171;">Network error.</p>';
       }
@@ -2023,10 +2137,7 @@
       try {
         const lista = await fetchXtreamComFailover(`player_api.php?username=${username}&password=${password}&action=${actionMap[secaoAtual]}&category_id=${categoryId}`);
         itensDaCategoriaAtual = Array.isArray(lista) ? lista : [];
-        if (elementoCat) {
-          const countSpan = elementoCat.querySelector('.cat-count');
-          if (countSpan) countSpan.innerText = itensDaCategoriaAtual.length;
-        }
+        atualizarBadgeContadorCategoria(secaoAtual, categoryId, itensDaCategoriaAtual.length);
         renderizarListaDeItens(itensDaCategoriaAtual);
       } catch (e) {
         itemsContainer.innerHTML = '<p style="padding:14px; color:#f87171;">Error loading items.</p>';
