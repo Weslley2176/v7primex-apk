@@ -1,331 +1,119 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-  <script>
-(function() {
-  const origSetItem = Storage.prototype.setItem;
-  Storage.prototype.setItem = function(k, v) {
-    try { origSetItem.call(this, k, v); } catch (e) {}
-  };
-
-  const DB_NAME = 'V7PrimeX_Storage', STORE = 'cache_listas', ramCache = new Map();
-  function abrirDB() {
-    return new Promise((resolve, reject) => {
-      const req = indexedDB.open(DB_NAME, 1);
-      req.onupgradeneeded = (e) => e.target.result.createObjectStore(STORE);
-      req.onsuccess = (e) => resolve(e.target.result);
-      req.onerror = () => reject(req.error);
-    });
-  }
-  async function lerCache(chave) {
-    if (ramCache.has(chave)) return ramCache.get(chave);
-    try {
-      const db = await abrirDB();
-      return await new Promise((resolve) => {
-        const tx = db.transaction(STORE, 'readonly');
-        const req = tx.objectStore(STORE).get(chave);
-        req.onsuccess = () => { if (req.result) ramCache.set(chave, req.result); resolve(req.result || null); };
-        req.onerror = () => resolve(null);
-      });
-    } catch (e) { return null; }
-  }
-  async function salvarCache(chave, texto) {
-    ramCache.set(chave, texto);
-    try {
-      const db = await abrirDB();
-      db.transaction(STORE, 'readwrite').objectStore(STORE).put(texto, chave);
-    } catch (e) {}
-  }
-
-  const origFetch = window.fetch.bind(window);
-  window.fetch = async function(input, init) {
-    const url = typeof input === 'string' ? input : (input && input.url ? input.url : '');
-    const ehCatalogo = /player_api\.php|get\.php|\.m3u($|\?)|xmltv/i.test(url) && !/get_short_epg/i.test(url);
-
-    if (ehCatalogo) {
-      const salvo = await lerCache(url);
-      if (salvo) return new Response(salvo, { status: 200, headers: { 'Content-Type': 'application/json; charset=utf-8' } });
-    }
-
-    const opcoes = Object.assign({ referrerPolicy: 'no-referrer' }, init || {});
-    let ultimoErro;
-    for (let t = 1; t <= 3; t++) {
-      const ctrl = new AbortController();
-      const timer = setTimeout(() => ctrl.abort(), 30000);
-      try {
-        const resp = await origFetch(input, Object.assign({}, opcoes, { signal: ctrl.signal }));
-        clearTimeout(timer);
-        if (!resp.ok) throw new Error('HTTP ' + resp.status);
-        if (ehCatalogo) {
-          resp.clone().text().then((txt) => { if (txt && txt.length > 20) salvarCache(url, txt); }).catch(() => {});
-        }
-        return resp;
-      } catch (err) {
-        clearTimeout(timer);
-        ultimoErro = err;
-        if (t < 3) await new Promise((r) => setTimeout(r, 1200 * t));
-      }
-    }
-    throw ultimoErro;
-  };
-})();
-</script>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <meta name="referrer" content="no-referrer">
   <title>V7PRIMEX TV</title>
   <script>
-    <script>
-(function() {
-  let ultimoCliqueVoltar = 0;
-  let modalAberto = false;
-  let opcaoSelecionada = 'sim'; // 'sim' ou 'nao'
+  (function() {
+    var origSetItem = Storage.prototype.setItem;
+    Storage.prototype.setItem = function(k, v) {
+      try { origSetItem.call(this, k, v); } catch (e) {}
+    };
 
-  function mostrarAvisoVoltar() {
-    let aviso = document.getElementById('v7-aviso-voltar');
-    if (!aviso) {
-      aviso = document.createElement('div');
-      aviso.id = 'v7-aviso-voltar';
-      aviso.style.cssText = 'position:fixed;bottom:36px;left:50%;transform:translateX(-50%);background:rgba(15,18,28,0.95);color:#fff;padding:12px 26px;border-radius:30px;font-family:sans-serif;font-size:16px;border:1px solid rgba(255,255,255,0.2);z-index:99998;box-shadow:0 6px 20px rgba(0,0,0,0.6);transition:opacity 0.25s;';
-      aviso.textContent = 'Pressione Voltar novamente para sair';
-      document.body.appendChild(aviso);
-    }
-    aviso.style.opacity = '1';
-    clearTimeout(aviso._timer);
-    aviso._timer = setTimeout(() => { aviso.style.opacity = '0'; }, 2200);
-  }
+    var DB_NAME = 'V7PrimeX_Storage';
+    var STORE = 'cache_listas';
+    var TEMPO_ATUALIZACAO = 10 * 60 * 1000;
+    var ramCache = new Map();
+    var emAtualizacao = new Set();
 
-  function atualizarFocoBotoes() {
-    const btnSim = document.getElementById('v7-btn-sim');
-    const btnNao = document.getElementById('v7-btn-nao');
-    if (!btnSim || !btnNao) return;
-
-    const estiloAtivo = 'transform:scale(1.07);outline:3px solid #00e5ff;box-shadow:0 0 18px rgba(0,229,255,0.55);';
-    const estiloNormal = 'transform:scale(1);outline:none;box-shadow:none;';
-
-    btnSim.style.cssText = btnSim.dataset.base + (opcaoSelecionada === 'sim' ? estiloAtivo : estiloNormal);
-    btnNao.style.cssText = btnNao.dataset.base + (opcaoSelecionada === 'nao' ? estiloAtivo : estiloNormal);
-  }
-
-  function fecharModalSair() {
-    const modal = document.getElementById('v7-modal-sair');
-    if (modal) modal.remove();
-    modalAberto = false;
-    ultimoCliqueVoltar = 0;
-  }
-
-  function confirmarSaidaApp() {
-    if (window.V7Android && typeof window.V7Android.sair === 'function') {
-      window.V7Android.sair();
-    } else {
-      window.close();
-    }
-  }
-
-  function abrirModalSair() {
-    if (modalAberto) return;
-    modalAberto = true;
-    opcaoSelecionada = 'sim';
-
-    const aviso = document.getElementById('v7-aviso-voltar');
-    if (aviso) aviso.style.opacity = '0';
-
-    const overlay = document.createElement('div');
-    overlay.id = 'v7-modal-sair';
-    overlay.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.82);display:flex;align-items:center;justify-content:center;z-index:99999;font-family:sans-serif;';
-
-    const baseBtn = 'padding:13px 34px;border:none;border-radius:10px;font-size:18px;font-weight:bold;cursor:pointer;transition:all 0.15s;min-width:120px;';
-
-    overlay.innerHTML = `
-      <div style="background:#141926;border:1px solid #2c364f;border-radius:16px;padding:30px 36px;text-align:center;max-width:400px;width:90%;box-shadow:0 15px 40px rgba(0,0,0,0.75);">
-        <h2 style="color:#ffffff;margin:0 0 10px;font-size:22px;">Sair do V7PRIMEX?</h2>
-        <p style="color:#b0b8cc;margin:0 0 26px;font-size:15px;">Deseja realmente fechar o aplicativo?</p>
-        <div style="display:flex;gap:18px;justify-content:center;">
-          <button id="v7-btn-sim" type="button">Sim</button>
-          <button id="v7-btn-nao" type="button">Não</button>
-        </div>
-      </div>
-    `;
-
-    document.body.appendChild(overlay);
-
-    const btnSim = document.getElementById('v7-btn-sim');
-    const btnNao = document.getElementById('v7-btn-nao');
-    btnSim.dataset.base = baseBtn + 'background:#e53935;color:#fff;';
-    btnNao.dataset.base = baseBtn + 'background:#2b3347;color:#fff;';
-
-    btnSim.onclick = confirmarSaidaApp;
-    btnNao.onclick = fecharModalSair;
-    atualizarFocoBotoes();
-  }
-
-  // Navegação pelo controle remoto (Setas Esquerda/Direita e OK/Enter) enquanto o modal está aberto
-  document.addEventListener('keydown', function(e) {
-    if (!modalAberto) return;
-    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
-      e.preventDefault();
-      e.stopPropagation();
-      opcaoSelecionada = opcaoSelecionada === 'sim' ? 'nao' : 'sim';
-      atualizarFocoBotoes();
-    } else if (e.key === 'Enter' || e.key === 'NumpadEnter') {
-      e.preventDefault();
-      e.stopPropagation();
-      if (opcaoSelecionada === 'sim') confirmarSaidaApp();
-      else fecharModalSair();
-    } else if (e.key === 'Escape' || e.key === 'Backspace') {
-      e.preventDefault();
-      e.stopPropagation();
-      fecharModalSair();
-    }
-  }, true);
-
-  window.verificarDuploVoltarSair = function() {
-    if (modalAberto) {
-      fecharModalSair();
-      return;
-    }
-    const agora = Date.now();
-    if (agora - ultimoCliqueVoltar < 2500) {
-      abrirModalSair();
-    } else {
-      ultimoCliqueVoltar = agora;
-      mostrarAvisoVoltar();
-    }
-  };
-
-  window.addEventListener('load', function() {
-    if (typeof window.acaoBotaoVoltarUnificado === 'function') {
-      const origVoltar = window.acaoBotaoVoltarUnificado;
-      window.acaoBotaoVoltarUnificado = function() {
-        if (modalAberto) {
-          fecharModalSair();
-          return;
-        }
-        origVoltar.apply(this, arguments);
-        const video = document.querySelector('video');
-        const tocando = video && !video.paused && video.offsetParent !== null;
-        if (!tocando) {
-          window.verificarDuploVoltarSair();
-        }
-      };
-    }
-  });
-})();
-</script>
-(function() {
-  const origSetItem = Storage.prototype.setItem;
-  Storage.prototype.setItem = function(k, v) {
-    try { origSetItem.call(this, k, v); } catch (e) {}
-  };
-
-  const DB_NAME = 'V7PrimeX_Storage', STORE = 'cache_listas';
-  const TEMPO_ATUALIZACAO = 10 * 60 * 1000; // Sincroniza automaticamente a cada 10 minutos
-  const ramCache = new Map();
-  const emAtualizacao = new Set();
-
-  function abrirDB() {
-    return new Promise((resolve, reject) => {
-      const req = indexedDB.open(DB_NAME, 1);
-      req.onupgradeneeded = (e) => e.target.result.createObjectStore(STORE);
-      req.onsuccess = (e) => resolve(e.target.result);
-      req.onerror = () => reject(req.error);
-    });
-  }
-
-  async function lerCache(chave) {
-    if (ramCache.has(chave)) return ramCache.get(chave);
-    try {
-      const db = await abrirDB();
-      return await new Promise((resolve) => {
-        const tx = db.transaction(STORE, 'readonly');
-        const req = tx.objectStore(STORE).get(chave);
-        req.onsuccess = () => {
-          const res = req.result;
-          if (!res) return resolve(null);
-          const item = typeof res === 'string' ? { texto: res, hora: 0 } : res;
-          ramCache.set(chave, item);
-          resolve(item);
-        };
-        req.onerror = () => resolve(null);
+    function abrirDB() {
+      return new Promise(function(resolve, reject) {
+        var req = indexedDB.open(DB_NAME, 1);
+        req.onupgradeneeded = function(e) { e.target.result.createObjectStore(STORE); };
+        req.onsuccess = function(e) { resolve(e.target.result); };
+        req.onerror = function() { reject(req.error); };
       });
-    } catch (e) { return null; }
-  }
-
-  async function salvarCache(chave, texto) {
-    const item = { texto: texto, hora: Date.now() };
-    ramCache.set(chave, item);
-    try {
-      const db = await abrirDB();
-      db.transaction(STORE, 'readwrite').objectStore(STORE).put(item, chave);
-    } catch (e) {}
-  }
-
-  window.limparCacheLista = async function() {
-    ramCache.clear();
-    try {
-      const db = await abrirDB();
-      db.transaction(STORE, 'readwrite').objectStore(STORE).clear();
-    } catch (e) {}
-  };
-
-  document.addEventListener('click', function(e) {
-    const btn = e.target.closest('button, a, [onclick]');
-    if (btn && /atualizar lista|recarregar lista|atualizar cat/i.test(btn.textContent || '')) {
-      window.limparCacheLista();
     }
-  }, true);
 
-  const origFetch = window.fetch.bind(window);
-
-  async function baixarComRetentativa(input, opcoes, url, ehCatalogo) {
-    let ultimoErro;
-    for (let t = 1; t <= 3; t++) {
-      const ctrl = new AbortController();
-      const timer = setTimeout(() => ctrl.abort(), 30000);
+    async function lerCache(chave) {
+      if (ramCache.has(chave)) return ramCache.get(chave);
       try {
-        const resp = await origFetch(input, Object.assign({}, opcoes, { signal: ctrl.signal }));
-        clearTimeout(timer);
-        if (!resp.ok) throw new Error('HTTP ' + resp.status);
-        if (ehCatalogo) {
-          resp.clone().text().then((txt) => {
-            if (txt && txt.length > 20) salvarCache(url, txt);
-          }).catch(() => {});
-        }
-        return resp;
-      } catch (err) {
-        clearTimeout(timer);
-        ultimoErro = err;
-        if (t < 3) await new Promise((r) => setTimeout(r, 1200 * t));
-      }
-    }
-    throw ultimoErro;
-  }
-
-  window.fetch = async function(input, init) {
-    const url = typeof input === 'string' ? input : (input && input.url ? input.url : '');
-    const ehCatalogo = /player_api\.php|get\.php|\.m3u($|\?)|xmltv/i.test(url) && !/get_short_epg/i.test(url);
-    const opcoes = Object.assign({ referrerPolicy: 'no-referrer' }, init || {});
-
-    if (ehCatalogo) {
-      const salvo = await lerCache(url);
-      if (salvo && salvo.texto) {
-        if (Date.now() - salvo.hora > TEMPO_ATUALIZACAO && !emAtualizacao.has(url)) {
-          emAtualizacao.add(url);
-          baixarComRetentativa(input, opcoes, url, true)
-            .catch(() => {})
-            .finally(() => emAtualizacao.delete(url));
-        }
-        return new Response(salvo.texto, {
-          status: 200,
-          headers: { 'Content-Type': 'application/json; charset=utf-8' }
+        var db = await abrirDB();
+        return await new Promise(function(resolve) {
+          var tx = db.transaction(STORE, 'readonly');
+          var req = tx.objectStore(STORE).get(chave);
+          req.onsuccess = function() {
+            var res = req.result;
+            if (!res) return resolve(null);
+            var item = typeof res === 'string' ? { texto: res, hora: 0 } : res;
+            ramCache.set(chave, item);
+            resolve(item);
+          };
+          req.onerror = function() { resolve(null); };
         });
-      }
+      } catch (e) { return null; }
     }
 
-    return baixarComRetentativa(input, opcoes, url, ehCatalogo);
-  };
-})();
-</script>
+    async function salvarCache(chave, texto) {
+      var item = { texto: texto, hora: Date.now() };
+      ramCache.set(chave, item);
+      try {
+        var db = await abrirDB();
+        db.transaction(STORE, 'readwrite').objectStore(STORE).put(item, chave);
+      } catch (e) {}
+    }
+
+    window.limparCacheLista = async function() {
+      ramCache.clear();
+      try {
+        var db = await abrirDB();
+        db.transaction(STORE, 'readwrite').objectStore(STORE).clear();
+      } catch (e) {}
+    };
+
+    var origFetch = window.fetch.bind(window);
+
+    async function baixarComRetentativa(input, opcoes, url, ehCatalogo) {
+      var ultimoErro;
+      for (var t = 1; t <= 3; t++) {
+        var ctrl = new AbortController();
+        var timer = setTimeout(function() { ctrl.abort(); }, 30000);
+        try {
+          var resp = await origFetch(input, Object.assign({}, opcoes, { signal: ctrl.signal }));
+          clearTimeout(timer);
+          if (!resp.ok) throw new Error('HTTP ' + resp.status);
+          if (ehCatalogo) {
+            resp.clone().text().then(function(txt) {
+              if (txt && txt.length > 20) salvarCache(url, txt);
+            }).catch(function() {});
+          }
+          return resp;
+        } catch (err) {
+          clearTimeout(timer);
+          ultimoErro = err;
+          if (t < 3) await new Promise(function(r) { setTimeout(r, 1200 * t); });
+        }
+      }
+      throw ultimoErro;
+    }
+
+    window.fetch = async function(input, init) {
+      var url = typeof input === 'string' ? input : (input && input.url ? input.url : '');
+      var ehCatalogo = /player_api\.php|get\.php|\.m3u($|\?)|xmltv/i.test(url) && !/get_short_epg/i.test(url);
+      var opcoes = Object.assign({ referrerPolicy: 'no-referrer' }, init || {});
+
+      if (ehCatalogo) {
+        var salvo = await lerCache(url);
+        if (salvo && salvo.texto) {
+          if (Date.now() - salvo.hora > TEMPO_ATUALIZACAO && !emAtualizacao.has(url)) {
+            emAtualizacao.add(url);
+            baixarComRetentativa(input, opcoes, url, true)
+              .catch(function() {})
+              .finally(function() { emAtualizacao.delete(url); });
+          }
+          return new Response(salvo.texto, {
+            status: 200,
+            headers: { 'Content-Type': 'application/json; charset=utf-8' }
+          });
+        }
+      }
+
+      return baixarComRetentativa(input, opcoes, url, ehCatalogo);
+    };
+  })();
+  </script>
   <script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
   <script src="https://cdn.jsdelivr.net/npm/mpegts.js@latest/dist/mpegts.js"></script>
   <style>
@@ -351,6 +139,29 @@
       background: #0b112c; border: 2px solid #facc15; color: #fff;
       padding: 10px 24px; border-radius: 30px; font-size: 14px; font-weight: bold;
       z-index: 200000; display: none; pointer-events: none;
+    }
+
+    /* MODAL DE CONFIRMAÇÃO DE SAÍDA */
+    #v7-modal-sair {
+      position: fixed; inset: 0; background: rgba(0, 0, 0, 0.85);
+      display: none; align-items: center; justify-content: center; z-index: 300000;
+    }
+    .v7-modal-box {
+      background: #0b112c; border: 2px solid #facc15; border-radius: 16px;
+      padding: 28px 36px; text-align: center; max-width: 400px; width: 90%;
+      box-shadow: 0 15px 40px rgba(0, 0, 0, 0.85);
+    }
+    .v7-modal-title { color: #fff; font-size: 22px; font-weight: 800; margin-bottom: 10px; }
+    .v7-modal-desc { color: #cbd5e1; font-size: 15px; margin-bottom: 24px; }
+    .v7-modal-actions { display: flex; gap: 18px; justify-content: center; }
+    .v7-modal-btn {
+      padding: 12px 34px; border-radius: 10px; font-size: 17px; font-weight: 800;
+      cursor: pointer; border: 3px solid transparent; min-width: 120px; color: #fff;
+    }
+    .v7-modal-btn.sim { background: #dc2626; }
+    .v7-modal-btn.nao { background: #1e293b; }
+    .v7-modal-btn:focus, .v7-modal-btn.selecionado {
+      border-color: #facc15; transform: scale(1.06); outline: none;
     }
 
     /* TELA 1: ATIVAÇÃO MAC */
@@ -702,6 +513,18 @@
 
   <div id="back-exit-toast">Pressione VOLTAR novamente para sair do aplicativo</div>
 
+  <!-- MODAL DE CONFIRMAÇÃO DE SAÍDA -->
+  <div id="v7-modal-sair">
+    <div class="v7-modal-box">
+      <div class="v7-modal-title">Sair do V7PRIMEX?</div>
+      <div class="v7-modal-desc">Deseja realmente fechar o aplicativo?</div>
+      <div class="v7-modal-actions">
+        <button id="v7-btn-sim" class="v7-modal-btn sim" type="button" onclick="confirmarSaidaApp()">Sim</button>
+        <button id="v7-btn-nao" class="v7-modal-btn nao" type="button" onclick="fecharModalSair()">Não</button>
+      </div>
+    </div>
+  </div>
+
   <!-- TELA 1: ATIVAÇÃO MAC -->
   <div id="screen-mac">
     <div class="rx-logo">V7PRIMEX</div>
@@ -723,7 +546,7 @@
       <div class="rx-logo" style="font-size:26px; margin:0;">V7PRIMEX</div>
       <div style="display:flex; gap:15px; align-items:center;">
         <span id="home-mac" style="font-family:monospace; color:#cbd5e1; font-size:14px;"></span>
-        <button class="side-action-btn" tabindex="1" onclick="sincronizarComNuvem()">🔄 Atualizar</button>
+        <button class="side-action-btn" tabindex="1" onclick="forcarAtualizacaoLista()">🔄 Atualizar</button>
       </div>
     </div>
     <div class="cards-grid">
@@ -919,7 +742,6 @@
     let timerDebounceFocusEpg = null;
     const cacheEpgPorCanal = {};
 
-    // FILA LEVE PARA CARREGAR EPG AUTOMÁTICO NOS CANAIS VISÍVEIS DA LISTA
     let filaEpgLista = [];
     let processandoFilaEpg = false;
     let observerEpgLista = null;
@@ -1020,9 +842,6 @@
       }
     }
 
-    // =========================================================================
-    // SISTEMA DE FAVORITOS (CANAIS, FILMES E SÉRIES SALVOS NA MEMÓRIA LOCAL)
-    // =========================================================================
     let favoritosSalvos = { live: [], vod: [], series: [] };
     try {
       const rawFav = localStorage.getItem('v7primex_favorites_v1');
@@ -1412,6 +1231,53 @@
     let aguardandoSegundoVoltarParaSair = false;
     let timerSegundoVoltar = null;
     let ultimoEventoVoltarTs = 0;
+    let modalSaidaAberto = false;
+    let opcaoSaidaSelecionada = 'sim';
+
+    function atualizarFocoModalSaida() {
+      const btnSim = document.getElementById('v7-btn-sim');
+      const btnNao = document.getElementById('v7-btn-nao');
+      if (!btnSim || !btnNao) return;
+      btnSim.classList.toggle('selecionado', opcaoSaidaSelecionada === 'sim');
+      btnNao.classList.toggle('selecionado', opcaoSaidaSelecionada === 'nao');
+      if (opcaoSaidaSelecionada === 'sim') btnSim.focus();
+      else btnNao.focus();
+    }
+
+    function abrirModalSair() {
+      modalSaidaAberto = true;
+      aguardandoSegundoVoltarParaSair = false;
+      clearTimeout(timerSegundoVoltar);
+      document.getElementById('back-exit-toast').style.display = 'none';
+      opcaoSaidaSelecionada = 'sim';
+      document.getElementById('v7-modal-sair').style.display = 'flex';
+      setTimeout(atualizarFocoModalSaida, 40);
+    }
+
+    function fecharModalSair() {
+      modalSaidaAberto = false;
+      aguardandoSegundoVoltarParaSair = false;
+      document.getElementById('v7-modal-sair').style.display = 'none';
+      armarAncoraHistorico();
+      const homeVisivel = document.getElementById('screen-home').style.display === 'flex';
+      if (homeVisivel) {
+        const card = document.getElementById('card-live');
+        if (card) card.focus();
+      } else {
+        const btnVer = document.getElementById('btn-verificar');
+        if (btnVer) btnVer.focus();
+      }
+    }
+
+    function confirmarSaidaApp() {
+      limparInstanciasDeVideo();
+      if (window.V7Android && typeof window.V7Android.sair === 'function') {
+        window.V7Android.sair();
+        return;
+      }
+      try { window.close(); } catch (e) {}
+      try { window.history.go(-10); } catch (e) {}
+    }
 
     function mostrarToastSaida(msg) {
       const t = document.getElementById('back-exit-toast');
@@ -1440,6 +1306,11 @@
       const agora = Date.now();
       if (agora - ultimoEventoVoltarTs < 180) return;
       ultimoEventoVoltarTs = agora;
+
+      if (modalSaidaAberto) {
+        fecharModalSair();
+        return;
+      }
 
       const ativo = document.activeElement;
       if (ativo && ativo.tagName === 'INPUT') {
@@ -1481,26 +1352,19 @@
 
       if (!aguardandoSegundoVoltarParaSair) {
         aguardandoSegundoVoltarParaSair = true;
-        mostrarToastSaida("🔙 Pressione VOLTAR mais uma vez para fechar o aplicativo");
+        mostrarToastSaida("🔙 Pressione VOLTAR mais uma vez para sair");
         armarAncoraHistorico();
 
         clearTimeout(timerSegundoVoltar);
         timerSegundoVoltar = setTimeout(() => {
           aguardandoSegundoVoltarParaSair = false;
-        }, 2200);
+        }, 2500);
       } else {
-        clearTimeout(timerSegundoVoltar);
-        mostrarToastSaida("Saindo do aplicativo...");
-        try {
-          window.history.go(-10);
-        } catch (e) {}
+        abrirModalSair();
       }
     }
 
     window.addEventListener('popstate', () => {
-      if (aguardandoSegundoVoltarParaSair) {
-        return;
-      }
       acaoBotaoVoltarUnificado();
     });
 
@@ -1653,6 +1517,21 @@
     }
 
     document.addEventListener('keydown', (e) => {
+      if (modalSaidaAberto) {
+        e.preventDefault();
+        e.stopPropagation();
+        if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+          opcaoSaidaSelecionada = opcaoSaidaSelecionada === 'sim' ? 'nao' : 'sim';
+          atualizarFocoModalSaida();
+        } else if (e.key === 'Enter' || e.key === 'NumpadEnter' || e.keyCode === 13) {
+          if (opcaoSaidaSelecionada === 'sim') confirmarSaidaApp();
+          else fecharModalSair();
+        } else if (e.key === 'Escape' || e.key === 'Backspace' || e.key === 'GoBack' || e.key === 'BrowserBack' || e.keyCode === 4 || e.keyCode === 27) {
+          fecharModalSair();
+        }
+        return;
+      }
+
       if (e.key === 'Escape' || e.key === 'Backspace' || e.key === 'GoBack' || e.key === 'BrowserBack' || e.keyCode === 4 || e.keyCode === 27) {
         const ativo = document.activeElement;
         if (ativo && ativo.tagName === 'INPUT' && e.key === 'Backspace') {
@@ -1919,6 +1798,15 @@
       }
     });
 
+    async function forcarAtualizacaoLista() {
+      if (typeof window.limparCacheLista === 'function') {
+        await window.limparCacheLista();
+      }
+      cacheM3U = [];
+      mostrarToastSaida("🔄 Cache limpo! Sincronizando servidor...");
+      await sincronizarComNuvem();
+    }
+
     async function sincronizarComNuvem() {
       const msg = document.getElementById('sync-msg');
       msg.style.color = "#fbbf24";
@@ -1983,7 +1871,7 @@
         }
 
         dadosAtivacao = dados;
-        document.getElementById('server-type-label').innerText = "EPG Automático + Favoritos Ativo";
+        document.getElementById('server-type-label').innerText = "Sync Auto + Favoritos Ativo";
         document.getElementById('screen-mac').style.display = 'none';
         document.getElementById('screen-home').style.display = 'flex';
         inicializarTravaBotaoVoltar();
@@ -2315,7 +2203,6 @@
 
         container.appendChild(grid);
       } else {
-        // Inicia observador leve para preencher o EPG dos canais visíveis automaticamente
         if ('IntersectionObserver' in window && dadosAtivacao && dadosAtivacao.tipo !== 'm3u') {
           observerEpgLista = new IntersectionObserver((entries) => {
             entries.forEach(entry => {
