@@ -91,8 +91,13 @@
 
     window.fetch = async function(input, init) {
       var url = typeof input === 'string' ? input : (input && input.url ? input.url : '');
-      var ehCatalogo = /player_api\.php|get\.php|\.m3u($|\?)|xmltv/i.test(url) && !/get_short_epg/i.test(url);
       var opcoes = Object.assign({ referrerPolicy: 'no-referrer' }, init || {});
+      var ehCatalogo = /player_api\.php|get\.php|\.m3u($|\?)|xmltv/i.test(url) && !/get_short_epg/i.test(url);
+      var ehFirebase = /firebaseio\.com/i.test(url);
+
+      if (!ehCatalogo && !ehFirebase) {
+        return origFetch(input, opcoes);
+      }
 
       if (ehCatalogo) {
         var salvo = await lerCache(url);
@@ -528,7 +533,7 @@
   <!-- TELA 1: ATIVAÇÃO MAC -->
   <div id="screen-mac">
     <div class="rx-logo">V7PRIMEX</div>
-    <div class="rx-tag">V30 • EPG AUTOMÁTICO NA LISTA + FAVORITOS</div>
+    <div class="rx-tag">V32 • LIVE STREAM CONTÍNUO + EPG + FAVORITOS</div>
     <p style="color:#cbd5e1; font-size:14px;">Ative o seu MAC e Chave no Painel Master:</p>
     <div class="mac-box">
       <div style="font-size:12px; color:#38bdf8; font-weight:bold;">MAC ADDRESS</div>
@@ -670,7 +675,7 @@
           <div class="np-top-row">
             <span id="now-playing" style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:38%;">Selecione um canal ou episódio</span>
             <div class="player-controls-group">
-              <span class="badge-auto" id="engine-badge">❄️ Auto Eco-Player</span>
+              <span class="badge-auto" id="engine-badge">❄️ HLS Anti-Freeze</span>
               <button class="side-action-btn" id="btn-fav-atual" style="display:none; font-size:12px; background:#151c3d; border:1px solid #facc15;" tabindex="1" onclick="alternarFavoritoItemAberto()">☆ Favoritar</button>
               <button class="side-action-btn" id="btn-rw-15" style="display:none; font-size:12px; background:#151c3d;" tabindex="1" onclick="avancarOuVoltarTempoVideo(-15)">⏪ -15s</button>
               <button class="side-action-btn" id="btn-ff-15" style="display:none; font-size:12px; background:#151c3d;" tabindex="1" onclick="avancarOuVoltarTempoVideo(15)">⏩ +15s</button>
@@ -726,6 +731,7 @@
     let mpegtsPlayer = null;
     let timerWatchdog = null;
     let timerMonitorTermico = null;
+    let timerTrocaPlano = null;
 
     let urlCanalAtual = '';
     let tituloAtual = '';
@@ -1871,7 +1877,7 @@
         }
 
         dadosAtivacao = dados;
-        document.getElementById('server-type-label').innerText = "Sync Auto + Favoritos Ativo";
+        document.getElementById('server-type-label').innerText = "Live Anti-Freeze + Sync Ativo";
         document.getElementById('screen-mac').style.display = 'none';
         document.getElementById('screen-home').style.display = 'flex';
         inicializarTravaBotaoVoltar();
@@ -2052,9 +2058,9 @@
 
       if (secaoAtual === 'live') {
         return [
-          { engine: 'native', url: `${server}/live/${username}/${password}/${id}.m3u8`, label: 'HW Frio Anti-Freeze' },
-          { engine: 'hls', url: `${server}/live/${username}/${password}/${id}.m3u8`, label: 'HLS Eco-Light' },
-          { engine: 'mpegts', url: `${server}/live/${username}/${password}/${id}.ts`, label: 'TS Eco-Light' }
+          { engine: 'hls', url: `${server}/live/${username}/${password}/${id}.m3u8`, label: 'HLS Anti-Freeze' },
+          { engine: 'native', url: `${server}/live/${username}/${password}/${id}.m3u8`, label: 'HW Nativo' },
+          { engine: 'mpegts', url: `${server}/live/${username}/${password}/${id}.ts`, label: 'TS Direto' }
         ];
       }
       if (secaoAtual === 'vod') {
@@ -2090,13 +2096,13 @@
     function criarPlanosAPartirDeUrl(urlOriginal) {
       const planos = [];
       if (urlOriginal.includes('.m3u8')) {
-        planos.push({ engine: 'native', url: urlOriginal, label: 'HW Frio Anti-Freeze' });
-        planos.push({ engine: 'hls', url: urlOriginal, label: 'HLS Eco-Light' });
-        planos.push({ engine: 'mpegts', url: urlOriginal.replace(/\.m3u8$/i, '.ts'), label: 'TS Eco-Light' });
+        planos.push({ engine: 'hls', url: urlOriginal, label: 'HLS Anti-Freeze' });
+        planos.push({ engine: 'native', url: urlOriginal, label: 'HW Nativo' });
+        planos.push({ engine: 'mpegts', url: urlOriginal.replace(/\.m3u8$/i, '.ts'), label: 'TS Direto' });
       } else if (urlOriginal.endsWith('.ts')) {
-        planos.push({ engine: 'native', url: urlOriginal.replace(/\.ts$/i, '.m3u8'), label: 'HW Frio Anti-Freeze' });
-        planos.push({ engine: 'hls', url: urlOriginal.replace(/\.ts$/i, '.m3u8'), label: 'HLS Eco-Light' });
-        planos.push({ engine: 'mpegts', url: urlOriginal, label: 'TS Eco-Light' });
+        planos.push({ engine: 'hls', url: urlOriginal.replace(/\.ts$/i, '.m3u8'), label: 'HLS Anti-Freeze' });
+        planos.push({ engine: 'native', url: urlOriginal.replace(/\.ts$/i, '.m3u8'), label: 'HW Nativo' });
+        planos.push({ engine: 'mpegts', url: urlOriginal, label: 'TS Direto' });
       } else {
         planos.push({ engine: 'native', url: urlOriginal, label: 'Interno Direto' });
         planos.push({ engine: 'mpegts_mp4', url: urlOriginal, label: 'Interno MSE' });
@@ -2586,6 +2592,7 @@
 
     function limparInstanciasDeVideo() {
       clearTimeout(timerWatchdog);
+      clearTimeout(timerTrocaPlano);
       clearInterval(timerMonitorTermico);
       if (hls) {
         try { hls.stopLoad(); hls.detachMedia(); hls.destroy(); } catch (e) {}
@@ -2612,19 +2619,29 @@
       filaPlanosAuto = planos;
       indicePlanoAtual = 0;
       tituloAtual = titulo;
-      setTimeout(() => {
+      timerTrocaPlano = setTimeout(() => {
         executarPlanoAutoAtual();
-      }, 200);
+      }, 250);
+    }
+
+    function reconectarPlanoAtual() {
+      limparInstanciasDeVideo();
+      mostrarAvisoPlayer("🔄 Renovando sinal ao vivo...", 2000);
+      timerTrocaPlano = setTimeout(() => {
+        executarPlanoAutoAtual();
+      }, 450);
     }
 
     function avancarProximoPlanoAuto(codigoErro = '') {
+      limparInstanciasDeVideo();
       if (indicePlanoAtual + 1 < filaPlanosAuto.length) {
         indicePlanoAtual++;
-        setTimeout(() => executarPlanoAutoAtual(), 200);
+        mostrarAvisoPlayer(`🔄 Alternando rota (${codigoErro})...`, 2000);
+        timerTrocaPlano = setTimeout(() => executarPlanoAutoAtual(), 700);
       } else {
-        mostrarAvisoPlayer(`⚡ Reconectando sinal automático (${codigoErro})...`, 3000);
+        mostrarAvisoPlayer(`⚡ Reconectando sinal (${codigoErro})...`, 2500);
         indicePlanoAtual = 0;
-        setTimeout(() => executarPlanoAutoAtual(), 2000);
+        timerTrocaPlano = setTimeout(() => executarPlanoAutoAtual(), 1200);
       }
     }
 
@@ -2642,14 +2659,21 @@
       video.style.objectFit = modosProporcao[indiceProporcaoAtual].fit;
       mostrarAvisoPlayer(`⚡ Conectando (${plano.label})...`, 2500);
 
-      let jaAvancou = false;
-      const pularAutomaticamenteParaSegundaOpcao = (motivo = '') => {
-        if (jaAvancou) return;
-        jaAvancou = true;
-        avancarProximoPlanoAuto(motivo);
+      let jaTocouNestePlano = false;
+      let jaDisparouTroca = false;
+
+      const tratarFalhaOuCongelamento = (motivo = '') => {
+        if (jaDisparouTroca) return;
+        jaDisparouTroca = true;
+        if (jaTocouNestePlano && secaoAtual === 'live') {
+          reconectarPlanoAtual();
+        } else {
+          avancarProximoPlanoAuto(motivo);
+        }
       };
 
       video.onplaying = () => {
+        jaTocouNestePlano = true;
         clearTimeout(timerWatchdog);
         mostrarAvisoPlayer(`✅ Estável (${plano.label})`, 1500);
         if (secaoAtual !== 'live') {
@@ -2659,57 +2683,24 @@
         }
       };
 
-      if (plano.engine === 'native') {
-        video.src = plano.url;
-
-        let recuperacoesNativas = 0;
-        let ultimoTempoNat = -1;
-        let travasNat = 0;
-
-        if (secaoAtual === 'live') {
-          timerMonitorTermico = setInterval(() => {
-            if (!video.paused && urlCanalAtual) {
-              if (video.currentTime === ultimoTempoNat) {
-                travasNat++;
-                if (travasNat === 1) {
-                  recuperacoesNativas++;
-                  if (recuperacoesNativas <= 3) {
-                    const srcAtual = video.src;
-                    video.src = srcAtual;
-                    video.play().catch(() => {});
-                  } else {
-                    pularAutomaticamenteParaSegundaOpcao('AUTO_HLS_ECO');
-                  }
-                } else if (travasNat >= 3) {
-                  pularAutomaticamenteParaSegundaOpcao('NAT_STALL');
-                }
-              } else {
-                ultimoTempoNat = video.currentTime;
-                travasNat = 0;
+      if (secaoAtual === 'live') {
+        let ultimoTempoLive = -1;
+        let contagemTravaLive = 0;
+        timerMonitorTermico = setInterval(() => {
+          if (!video.paused && urlCanalAtual && jaTocouNestePlano) {
+            if (video.currentTime === ultimoTempoLive) {
+              contagemTravaLive++;
+              if (contagemTravaLive === 2 && hls) {
+                try { hls.startLoad(); } catch (e) {}
+              } else if (contagemTravaLive >= 3) {
+                tratarFalhaOuCongelamento('SINAL_CONGELADO');
               }
+            } else {
+              ultimoTempoLive = video.currentTime;
+              contagemTravaLive = 0;
             }
-          }, 4000);
-        }
-
-        video.onerror = () => {
-          pularAutomaticamenteParaSegundaOpcao('HW_FALLBACK');
-        };
-
-        const playPromise = video.play();
-        if (playPromise !== undefined) {
-          playPromise.catch((err) => {
-            if (err && err.name === 'NotSupportedError') {
-              pularAutomaticamenteParaSegundaOpcao('NOT_SUPPORTED');
-            }
-          });
-        }
-
-        timerWatchdog = setTimeout(() => {
-          if (video.readyState === 0 && video.networkState === 3) {
-            pularAutomaticamenteParaSegundaOpcao('TIMEOUT');
           }
-        }, 8000);
-        return;
+        }, 2000);
       }
 
       if (plano.engine === 'hls' && typeof Hls !== 'undefined' && Hls.isSupported()) {
@@ -2718,40 +2709,57 @@
           lowLatencyMode: false,
           capLevelToPlayerSize: true,
           liveSyncDurationCount: 3,
-          liveMaxLatencyDurationCount: 8,
-          backBufferLength: 2,
-          maxBufferLength: 12,
-          maxMaxBufferLength: 18,
+          liveMaxLatencyDurationCount: 10,
+          backBufferLength: 4,
+          maxBufferLength: 15,
+          maxMaxBufferLength: 25,
           maxBufferHole: 2.0,
-          manifestLoadingTimeOut: 12000,
+          manifestLoadingTimeOut: 10000,
           manifestLoadingMaxRetry: 3,
-          fragLoadingTimeOut: 15000,
-          fragLoadingMaxRetry: 4
+          levelLoadingTimeOut: 10000,
+          fragLoadingTimeOut: 12000,
+          fragLoadingMaxRetry: 4,
+          xhrSetup: function(xhr) {
+            xhr.withCredentials = false;
+          }
         });
 
         hls.loadSource(plano.url);
         hls.attachMedia(video);
 
         hls.on(Hls.Events.MANIFEST_PARSED, () => {
-          video.play().catch(() => pularAutomaticamenteParaSegundaOpcao('HLS_PLAY'));
+          video.play().catch(() => tratarFalhaOuCongelamento('HLS_PLAY'));
         });
 
         let tentativasHls = 0;
         hls.on(Hls.Events.ERROR, (ev, data) => {
-          if (data.fatal) {
-            if (data.type === Hls.ErrorTypes.NETWORK_ERROR && tentativasHls < 3) {
-              tentativasHls++;
-              setTimeout(() => { if (hls) hls.startLoad(); }, 800);
-            } else if (data.type === Hls.ErrorTypes.MEDIA_ERROR && tentativasHls < 2) {
-              tentativasHls++;
-              hls.recoverMediaError();
-            } else {
-              pularAutomaticamenteParaSegundaOpcao('HLS_FALLBACK');
+          if (!data.fatal) {
+            if (data.details === Hls.ErrorDetails.BUFFER_STALLED_ERROR) {
+              try {
+                if (video.buffered.length > 0) {
+                  const fimBuf = video.buffered.end(video.buffered.length - 1);
+                  if (fimBuf - video.currentTime > 0.3) {
+                    video.currentTime += 0.15;
+                  }
+                }
+                hls.startLoad();
+              } catch (e) {}
             }
+            return;
+          }
+
+          if (data.type === Hls.ErrorTypes.NETWORK_ERROR && tentativasHls < 2) {
+            tentativasHls++;
+            setTimeout(() => { if (hls) hls.startLoad(); }, 600);
+          } else if (data.type === Hls.ErrorTypes.MEDIA_ERROR && tentativasHls < 2) {
+            tentativasHls++;
+            hls.recoverMediaError();
+          } else {
+            tratarFalhaOuCongelamento('HLS_FALLBACK');
           }
         });
 
-        timerWatchdog = setTimeout(() => { if (video.readyState < 1) pularAutomaticamenteParaSegundaOpcao('HLS_TIMEOUT'); }, 9000);
+        timerWatchdog = setTimeout(() => { if (!jaTocouNestePlano) tratarFalhaOuCongelamento('HLS_TIMEOUT'); }, 8000);
         return;
       }
 
@@ -2762,23 +2770,44 @@
             { type: tipoStream, isLive: secaoAtual === 'live', url: plano.url, cors: true },
             {
               enableWorker: false,
-              enableStashBuffer: false,
+              enableStashBuffer: true,
+              stashInitialSize: 256,
               autoCleanupSourceBuffer: true,
-              autoCleanupMaxBackwardDuration: 6,
-              autoCleanupMinBackwardDuration: 3
+              autoCleanupMaxBackwardDuration: 8,
+              autoCleanupMinBackwardDuration: 4
             }
           );
           mpegtsPlayer.attachMediaElement(video);
           mpegtsPlayer.load();
-          mpegtsPlayer.play().catch(() => pularAutomaticamenteParaSegundaOpcao('MSE'));
-          mpegtsPlayer.on(mpegts.Events.ERROR, () => pularAutomaticamenteParaSegundaOpcao('MSE_ERR'));
-          timerWatchdog = setTimeout(() => { if (video.readyState < 1) pularAutomaticamenteParaSegundaOpcao('TS_TIMEOUT'); }, 9000);
+          mpegtsPlayer.play().catch(() => tratarFalhaOuCongelamento('MSE'));
+          mpegtsPlayer.on(mpegts.Events.ERROR, () => tratarFalhaOuCongelamento('MSE_ERR'));
+          timerWatchdog = setTimeout(() => { if (!jaTocouNestePlano) tratarFalhaOuCongelamento('TS_TIMEOUT'); }, 8000);
           return;
         } catch (err) {
-          pularAutomaticamenteParaSegundaOpcao('MSE_EX');
+          tratarFalhaOuCongelamento('MSE_EX');
           return;
         }
       }
+
+      video.src = plano.url;
+      video.onerror = () => {
+        tratarFalhaOuCongelamento('HW_FALLBACK');
+      };
+
+      const playPromise = video.play();
+      if (playPromise !== undefined) {
+        playPromise.catch((err) => {
+          if (err && err.name === 'NotSupportedError') {
+            tratarFalhaOuCongelamento('NOT_SUPPORTED');
+          }
+        });
+      }
+
+      timerWatchdog = setTimeout(() => {
+        if (!jaTocouNestePlano) {
+          tratarFalhaOuCongelamento('TIMEOUT');
+        }
+      }, 8000);
     }
 
     function voltarHome() {
