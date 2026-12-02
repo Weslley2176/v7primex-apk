@@ -266,9 +266,13 @@
     .cat-item.fav-cat-row {
       background: rgba(234, 179, 8, 0.12); color: #facc15; border-bottom: 1px solid rgba(250, 204, 21, 0.3);
     }
+    .cat-item.all-cat-row {
+      background: rgba(56, 189, 248, 0.12); color: #38bdf8; border-bottom: 1px solid rgba(56, 189, 248, 0.3);
+    }
     .cat-item span.cat-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 175px; }
     .cat-item span.cat-count { color: #94a3b8; font-size: 12px; font-weight: 800; margin-left: 6px; flex-shrink: 0; }
     .cat-item.fav-cat-row span.cat-count { color: #facc15; }
+    .cat-item.all-cat-row span.cat-count { color: #38bdf8; }
     .cat-item.active { border: 2px solid #eab308; background: #151c3d; color: #fff; }
     .cat-item:focus { border: 2px solid #facc15; background: #1e293b; color: #fff; outline: none; }
 
@@ -533,7 +537,7 @@
   <!-- TELA 1: ATIVAÇÃO MAC -->
   <div id="screen-mac">
     <div class="rx-logo">V7PRIMEX</div>
-    <div class="rx-tag">V33 • CONTAGEM SALVA NAS CATEGORIAS + ANTI-FREEZE</div>
+    <div class="rx-tag">V34 • CATEGORIA TODOS EM FILMES E SÉRIES + ANTI-FREEZE</div>
     <p style="color:#cbd5e1; font-size:14px;">Ative o seu MAC e Chave no Painel Master:</p>
     <div class="mac-box">
       <div style="font-size:12px; color:#38bdf8; font-weight:bold;">MAC ADDRESS</div>
@@ -901,7 +905,7 @@
         try {
           const todosItens = await fetchXtreamComFailover(`player_api.php?username=${username}&password=${password}&action=${action}`);
           if (Array.isArray(todosItens) && todosItens.length > 0) {
-            const contagem = {};
+            const contagem = { '__ALL__': todosItens.length };
             categorias.forEach(c => { contagem[String(c.category_id)] = 0; });
 
             todosItens.forEach(item => {
@@ -1091,7 +1095,9 @@
           fecharPalcoVoltarGrade();
         }
         itensDaCategoriaAtual = favoritosSalvos[secaoAtual] || [];
-        renderizarListaDeItens(itensDaCategoriaAtual);
+        const termoAtual = document.getElementById('search-input').value.trim();
+        if (termoAtual) filtrarBuscaLocal();
+        else renderizarListaDeItens(itensDaCategoriaAtual);
       };
       return div;
     }
@@ -2086,17 +2092,34 @@
         const favDiv = criarElementoCategoriaFavoritos();
         catContainer.appendChild(favDiv);
 
+        const contadoresSalvos = lerContadoresCategoriasSalvos(secao);
+        let catTodosDiv = null;
+
+        if (secao === 'vod' || secao === 'series') {
+          const qtdTodosInicial = contadoresSalvos['__ALL__'] !== undefined ? contadoresSalvos['__ALL__'] : '...';
+          catTodosDiv = document.createElement('div');
+          catTodosDiv.className = 'cat-item all-cat-row active';
+          catTodosDiv.tabIndex = 1;
+          catTodosDiv.dataset.catId = '__ALL__';
+          catTodosDiv.innerHTML = `<span class="cat-name">🌐 TODOS</span><span class="cat-count">${qtdTodosInicial}</span>`;
+          catTodosDiv.onclick = () => selecionarCategoriaXtream('__ALL__', catTodosDiv, 'Todos');
+          catContainer.appendChild(catTodosDiv);
+        }
+
         if (!Array.isArray(categorias) || categorias.length === 0) {
+          if (catTodosDiv) {
+            catTodosDiv.focus();
+            selecionarCategoriaXtream('__ALL__', catTodosDiv, 'Todos');
+          }
           return;
         }
 
-        const contadoresSalvos = lerContadoresCategoriasSalvos(secao);
         let primeiraCatDiv = null;
         categorias.forEach((cat, index) => {
           const catIdStr = String(cat.category_id);
           const qtdInicial = contadoresSalvos[catIdStr] !== undefined ? contadoresSalvos[catIdStr] : '...';
           const div = document.createElement('div');
-          div.className = 'cat-item' + (index === 0 ? ' active' : '');
+          div.className = 'cat-item' + (!catTodosDiv && index === 0 ? ' active' : '');
           div.tabIndex = 1;
           div.dataset.catId = catIdStr;
           div.innerHTML = `<span class="cat-name">${cat.category_name}</span><span class="cat-count">${qtdInicial}</span>`;
@@ -2105,7 +2128,10 @@
           if (index === 0) primeiraCatDiv = div;
         });
 
-        if (primeiraCatDiv) {
+        if (catTodosDiv) {
+          catTodosDiv.focus();
+          selecionarCategoriaXtream('__ALL__', catTodosDiv, 'Todos');
+        } else if (primeiraCatDiv) {
           primeiraCatDiv.focus();
           selecionarCategoriaXtream(categorias[0].category_id, primeiraCatDiv, categorias[0].category_name);
         }
@@ -2133,12 +2159,20 @@
 
       const { username, password } = dadosAtivacao;
       const actionMap = { live: 'get_live_streams', vod: 'get_vod_streams', series: 'get_series' };
+      const queryUrl = (String(categoryId) === '__ALL__')
+        ? `player_api.php?username=${username}&password=${password}&action=${actionMap[secaoAtual]}`
+        : `player_api.php?username=${username}&password=${password}&action=${actionMap[secaoAtual]}&category_id=${categoryId}`;
 
       try {
-        const lista = await fetchXtreamComFailover(`player_api.php?username=${username}&password=${password}&action=${actionMap[secaoAtual]}&category_id=${categoryId}`);
+        const lista = await fetchXtreamComFailover(queryUrl);
         itensDaCategoriaAtual = Array.isArray(lista) ? lista : [];
         atualizarBadgeContadorCategoria(secaoAtual, categoryId, itensDaCategoriaAtual.length);
-        renderizarListaDeItens(itensDaCategoriaAtual);
+        const termoAtual = document.getElementById('search-input').value.trim();
+        if (termoAtual) {
+          filtrarBuscaLocal();
+        } else {
+          renderizarListaDeItens(itensDaCategoriaAtual);
+        }
       } catch (e) {
         itemsContainer.innerHTML = '<p style="padding:14px; color:#f87171;">Error loading items.</p>';
       }
@@ -2603,7 +2637,8 @@
           baseSecao = agruparSeriesM3U(baseSecao);
         }
 
-        const grupos = ['All', ...new Set(baseSecao.map(item => item.grupo))];
+        const labelTodos = (secaoAtual === 'vod' || secaoAtual === 'series') ? '🌐 TODOS' : 'All';
+        const grupos = [labelTodos, ...new Set(baseSecao.map(item => item.grupo))];
         catContainer.innerHTML = '';
 
         const favDiv = criarElementoCategoriaFavoritos();
@@ -2611,22 +2646,25 @@
 
         let primeiraCatDiv = null;
         grupos.forEach((g, idx) => {
-          const qtd = (g === 'All') ? baseSecao.length : baseSecao.filter(i => i.grupo === g).length;
+          const ehTodos = (g === labelTodos);
+          const qtd = ehTodos ? baseSecao.length : baseSecao.filter(i => i.grupo === g).length;
           const div = document.createElement('div');
-          div.className = 'cat-item' + (idx === 0 ? ' active' : '');
+          div.className = 'cat-item' + (ehTodos && labelTodos === '🌐 TODOS' ? ' all-cat-row' : '') + (idx === 0 ? ' active' : '');
           div.tabIndex = 1;
           div.innerHTML = `<span class="cat-name">${g}</span><span class="cat-count">${qtd}</span>`;
           div.onclick = () => {
             document.querySelectorAll('.cat-item').forEach(el => el.classList.remove('active'));
             div.classList.add('active');
             vendoCategoriaFavoritos = false;
-            nomeCategoriaAtual = g;
+            nomeCategoriaAtual = ehTodos ? 'Todos' : g;
             ultimoElementoCanalFocado = null;
             if ((secaoAtual === 'vod' || secaoAtual === 'series') && palcoAbertoNoVodOuSerie) {
               fecharPalcoVoltarGrade();
             }
-            itensDaCategoriaAtual = (g === 'All') ? baseSecao : baseSecao.filter(i => i.grupo === g);
-            renderizarListaDeItens(itensDaCategoriaAtual);
+            itensDaCategoriaAtual = ehTodos ? baseSecao : baseSecao.filter(i => i.grupo === g);
+            const termoAtual = document.getElementById('search-input').value.trim();
+            if (termoAtual) filtrarBuscaLocal();
+            else renderizarListaDeItens(itensDaCategoriaAtual);
           };
           catContainer.appendChild(div);
           if (idx === 0) primeiraCatDiv = div;
@@ -2634,7 +2672,7 @@
 
         if (primeiraCatDiv) {
           primeiraCatDiv.focus();
-          nomeCategoriaAtual = 'All';
+          nomeCategoriaAtual = (labelTodos === '🌐 TODOS') ? 'Todos' : 'All';
           itensDaCategoriaAtual = baseSecao;
           renderizarListaDeItens(itensDaCategoriaAtual);
         }
