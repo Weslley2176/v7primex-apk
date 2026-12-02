@@ -147,27 +147,30 @@
       z-index: 200000; display: none; pointer-events: none;
     }
 
-    /* MODAL DE CONFIRMAÇÃO DE SAÍDA */
-    #v7-modal-sair {
-      position: fixed; inset: 0; background: rgba(0, 0, 0, 0.85);
+    /* MODAL DE CONFIRMAÇÃO DE SAÍDA E CONTINUAR ASSISTINDO */
+    #v7-modal-sair, #v7-modal-continuar {
+      position: fixed; inset: 0; background: rgba(0, 0, 0, 0.86);
       display: none; align-items: center; justify-content: center; z-index: 300000;
     }
     .v7-modal-box {
       background: #0b112c; border: 2px solid #facc15; border-radius: 16px;
-      padding: 28px 36px; text-align: center; max-width: 400px; width: 90%;
-      box-shadow: 0 15px 40px rgba(0, 0, 0, 0.85);
+      padding: 28px 36px; text-align: center; max-width: 460px; width: 92%;
+      box-shadow: 0 15px 40px rgba(0, 0, 0, 0.9);
     }
     .v7-modal-title { color: #fff; font-size: 22px; font-weight: 800; margin-bottom: 10px; }
-    .v7-modal-desc { color: #cbd5e1; font-size: 15px; margin-bottom: 24px; }
-    .v7-modal-actions { display: flex; gap: 18px; justify-content: center; }
+    .v7-modal-desc { color: #cbd5e1; font-size: 15px; margin-bottom: 24px; line-height: 1.4; }
+    .v7-cont-subtitulo { color: #38bdf8; font-size: 16px; font-weight: 800; margin-bottom: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .v7-cont-tempo { color: #facc15; font-size: 15px; font-weight: 700; margin-bottom: 22px; }
+    .v7-modal-actions { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; }
     .v7-modal-btn {
-      padding: 12px 34px; border-radius: 10px; font-size: 17px; font-weight: 800;
-      cursor: pointer; border: 3px solid transparent; min-width: 120px; color: #fff;
+      padding: 12px 24px; border-radius: 10px; font-size: 15px; font-weight: 800;
+      cursor: pointer; border: 3px solid transparent; min-width: 125px; color: #fff;
     }
     .v7-modal-btn.sim { background: #dc2626; }
+    .v7-modal-btn.continuar { background: #16a34a; }
     .v7-modal-btn.nao { background: #1e293b; }
     .v7-modal-btn:focus, .v7-modal-btn.selecionado {
-      border-color: #facc15; transform: scale(1.06); outline: none;
+      border-color: #facc15; transform: scale(1.05); outline: none;
     }
 
     /* TELA 1: ATIVAÇÃO MAC */
@@ -319,9 +322,22 @@
       width: 100%; height: 100%; object-fit: cover; display: block;
     }
     .rating-blue-badge {
-      position: absolute; bottom: 6px; left: 6px;
+      position: absolute; bottom: 8px; left: 6px;
       background: #0284c7; color: #fff; font-size: 11px; font-weight: 800;
       padding: 2px 6px; border-radius: 3px;
+    }
+    .resume-time-badge {
+      position: absolute; bottom: 8px; right: 6px;
+      background: rgba(11, 17, 44, 0.94); border: 1px solid #facc15;
+      color: #facc15; font-size: 10px; font-weight: 900;
+      padding: 2px 5px; border-radius: 3px; font-family: monospace;
+    }
+    .poster-progress-track {
+      position: absolute; bottom: 0; left: 0; right: 0; height: 4px;
+      background: rgba(0, 0, 0, 0.75);
+    }
+    .poster-progress-fill {
+      height: 100%; background: #facc15;
     }
     .fav-star-badge {
       position: absolute; top: 6px; right: 6px;
@@ -515,11 +531,12 @@
     .season-btn:focus { border-color: #facc15; outline: none; }
 
     .episodes-list { flex: 1; overflow-y: auto; padding: 10px; display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 8px; align-content: start; }
-    .ep-card { background: #151c3d; padding: 9px 11px; border-radius: 6px; cursor: pointer; border: 2px solid transparent; }
+    .ep-card { background: #151c3d; padding: 9px 11px; border-radius: 6px; cursor: pointer; border: 2px solid transparent; position: relative; overflow: hidden; }
     .ep-card:focus { border-color: #facc15; background: #1e293b; outline: none; }
     .ep-card.playing { border-left: 5px solid #facc15; background: #0284c7; }
     .ep-num { font-size: 11px; color: #facc15; font-weight: bold; text-transform: uppercase; }
     .ep-name { font-size: 13px; font-weight: bold; color: #fff; margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .ep-resume-tag { font-size: 11px; color: #38bdf8; font-weight: 800; margin-top: 3px; }
 
     @media screen and (max-height: 520px) {
       body:not(.modo-tela-cheia) { zoom: 0.78; }
@@ -545,10 +562,23 @@
     </div>
   </div>
 
+  <!-- MODAL CONTINUAR ASSISTINDO -->
+  <div id="v7-modal-continuar">
+    <div class="v7-modal-box">
+      <div class="v7-modal-title">Continuar assistindo?</div>
+      <div class="v7-cont-subtitulo" id="v7-cont-titulo">Filme / Série</div>
+      <div class="v7-cont-tempo" id="v7-cont-tempo">Você parou em 00:00:00</div>
+      <div class="v7-modal-actions">
+        <button id="v7-btn-continuar" class="v7-modal-btn continuar" type="button" onclick="confirmarEscolhaContinuar(true)">▶ Onde parou</button>
+        <button id="v7-btn-inicio" class="v7-modal-btn nao" type="button" onclick="confirmarEscolhaContinuar(false)">🔄 Do início</button>
+      </div>
+    </div>
+  </div>
+
   <!-- TELA 1: ATIVAÇÃO MAC -->
   <div id="screen-mac">
     <div class="rx-logo">V7PRIMEX</div>
-    <div class="rx-tag">V35 • FUNDO PERSONALIZADO + CATEGORIA TODOS + ANTI-FREEZE</div>
+    <div class="rx-tag">V36 • CONTINUAR DE ONDE PAROU + CATEGORIA TODOS + ANTI-FREEZE</div>
     <p style="color:#e2e8f0; font-size:14px; text-shadow:0 1px 6px rgba(0,0,0,0.9);">Ative o seu MAC e Chave no Painel Master:</p>
     <div class="mac-box">
       <div style="font-size:12px; color:#38bdf8; font-weight:bold;">MAC ADDRESS</div>
@@ -762,6 +792,139 @@
     let timerEsconderEpgOsd = null;
     let timerDebounceFocusEpg = null;
     const cacheEpgPorCanal = {};
+
+    // =========================================================================
+    // SISTEMA DE CONTINUAR DE ONDE PAROU (FILMES E SÉRIES)
+    // =========================================================================
+    const STORAGE_PROGRESSO_KEY = 'v7primex_watch_progress_v1';
+    let mapaProgressoAssistido = {};
+    let chaveProgressoAtual = '';
+    let tempoInicialPendente = 0;
+    let ultimoSalvamentoProgressoTs = 0;
+
+    try {
+      const rawProg = localStorage.getItem(STORAGE_PROGRESSO_KEY);
+      if (rawProg) {
+        const parsedProg = JSON.parse(rawProg);
+        if (parsedProg && typeof parsedProg === 'object') mapaProgressoAssistido = parsedProg;
+      }
+    } catch (e) {}
+
+    function salvarMapaProgressoNoStorage() {
+      try {
+        const chaves = Object.keys(mapaProgressoAssistido);
+        if (chaves.length > 300) {
+          chaves.sort((a, b) => (mapaProgressoAssistido[a].updatedAt || 0) - (mapaProgressoAssistido[b].updatedAt || 0));
+          chaves.slice(0, chaves.length - 300).forEach(k => delete mapaProgressoAssistido[k]);
+        }
+        localStorage.setItem(STORAGE_PROGRESSO_KEY, JSON.stringify(mapaProgressoAssistido));
+      } catch (e) {}
+    }
+
+    function obterChaveProgressoVod(item) {
+      if (!item) return '';
+      if (item.stream_id) return `vod_${item.stream_id}`;
+      if (item.url) return `vod_${item.url}`;
+      return `vod_${(item.name || item.title || '').trim()}`;
+    }
+
+    function obterChaveProgressoEpisodio(ep, seriesId = '', numTemp = '', epNum = '') {
+      if (!ep) return '';
+      if (ep.url) return `ep_${ep.url}`;
+      if (ep.direct_source && ep.direct_source.startsWith('http')) return `ep_${ep.direct_source}`;
+      const epId = extrairIdEpisodioXtream(ep);
+      if (epId) return `ep_${epId}`;
+      return `ep_${seriesId}_T${numTemp}_E${epNum}`;
+    }
+
+    function obterProgressoSalvo(chave) {
+      if (!chave || !mapaProgressoAssistido[chave]) return null;
+      const reg = mapaProgressoAssistido[chave];
+      if (!reg || typeof reg.time !== 'number' || reg.time < 15) return null;
+      return reg;
+    }
+
+    function registrarProgressoAtual(forcar = false) {
+      if (secaoAtual === 'live' || !chaveProgressoAtual || !urlCanalAtual) return;
+      const video = document.getElementById('tv-video');
+      if (!video || !isFinite(video.currentTime)) return;
+
+      const agoraTs = Date.now();
+      if (!forcar && (agoraTs - ultimoSalvamentoProgressoTs < 4000)) return;
+      ultimoSalvamentoProgressoTs = agoraTs;
+
+      const atual = Math.floor(video.currentTime);
+      const dur = isFinite(video.duration) && video.duration > 0 ? Math.floor(video.duration) : 0;
+
+      if (dur > 60 && atual >= dur * 0.95) {
+        delete mapaProgressoAssistido[chaveProgressoAtual];
+        salvarMapaProgressoNoStorage();
+        return;
+      }
+
+      if (atual >= 15) {
+        mapaProgressoAssistido[chaveProgressoAtual] = {
+          time: atual,
+          duration: dur,
+          updatedAt: agoraTs
+        };
+        salvarMapaProgressoNoStorage();
+      }
+    }
+
+    function removerProgressoSalvo(chave) {
+      if (!chave) return;
+      if (mapaProgressoAssistido[chave]) {
+        delete mapaProgressoAssistido[chave];
+        salvarMapaProgressoNoStorage();
+      }
+    }
+
+    let modalContinuarAberto = false;
+    let opcaoContinuarSelecionada = 'continuar';
+    let acaoPendenteContinuar = null;
+
+    function atualizarFocoModalContinuar() {
+      const btnCont = document.getElementById('v7-btn-continuar');
+      const btnIni = document.getElementById('v7-btn-inicio');
+      if (!btnCont || !btnIni) return;
+      btnCont.classList.toggle('selecionado', opcaoContinuarSelecionada === 'continuar');
+      btnIni.classList.toggle('selecionado', opcaoContinuarSelecionada === 'inicio');
+      if (opcaoContinuarSelecionada === 'continuar') btnCont.focus();
+      else btnIni.focus();
+    }
+
+    function abrirModalContinuar({ titulo, tempoSalvo, duracaoSalva, aoEscolher }) {
+      modalContinuarAberto = true;
+      opcaoContinuarSelecionada = 'continuar';
+      acaoPendenteContinuar = aoEscolher;
+
+      document.getElementById('v7-cont-titulo').innerText = titulo || 'Título';
+      const durTexto = duracaoSalva > 0 ? ` de ${formatarSegundosParaHora(duracaoSalva)}` : '';
+      document.getElementById('v7-cont-tempo').innerText = `Você parou em ${formatarSegundosParaHora(tempoSalvo)}${durTexto}`;
+      document.getElementById('v7-modal-continuar').style.display = 'flex';
+      setTimeout(atualizarFocoModalContinuar, 40);
+    }
+
+    function fecharModalContinuar(restaurarFoco = true) {
+      modalContinuarAberto = false;
+      acaoPendenteContinuar = null;
+      document.getElementById('v7-modal-continuar').style.display = 'none';
+      if (restaurarFoco && ultimoElementoCanalFocado && document.body.contains(ultimoElementoCanalFocado)) {
+        setTimeout(() => ultimoElementoCanalFocado.focus(), 40);
+      }
+    }
+
+    function confirmarEscolhaContinuar(deOndeParou) {
+      const callback = acaoPendenteContinuar;
+      fecharModalContinuar(false);
+      if (typeof callback === 'function') {
+        callback(deOndeParou);
+      }
+    }
+
+    window.addEventListener('pagehide', () => registrarProgressoAtual(true));
+    window.addEventListener('beforeunload', () => registrarProgressoAtual(true));
 
     let filaEpgLista = [];
     let processandoFilaEpg = false;
@@ -1341,6 +1504,8 @@
         video.currentTime = novoTempo;
       } catch (e) {}
 
+      registrarProgressoAtual(true);
+
       acumuladorSeekSegundos += segundosDelta;
       const badge = document.getElementById('seek-delta-badge');
       const sinal = acumuladorSeekSegundos > 0 ? '+' : '';
@@ -1398,6 +1563,7 @@
     }
 
     function confirmarSaidaApp() {
+      registrarProgressoAtual(true);
       limparInstanciasDeVideo();
       if (window.V7Android && typeof window.V7Android.sair === 'function') {
         window.V7Android.sair();
@@ -1434,6 +1600,12 @@
       const agora = Date.now();
       if (agora - ultimoEventoVoltarTs < 180) return;
       ultimoEventoVoltarTs = agora;
+
+      if (modalContinuarAberto) {
+        fecharModalContinuar(true);
+        armarAncoraHistorico();
+        return;
+      }
 
       if (modalSaidaAberto) {
         fecharModalSair();
@@ -1533,15 +1705,31 @@
     }
 
     function fecharPalcoVoltarGrade() {
+      registrarProgressoAtual(true);
       sairTelaCheia();
       limparInstanciasDeVideo();
+      chaveProgressoAtual = '';
+      urlCanalAtual = '';
       palcoAbertoNoVodOuSerie = false;
       document.getElementById('vod-seek-osd').style.display = 'none';
       document.getElementById('live-epg-osd').style.display = 'none';
       document.getElementById('col-right').style.display = 'none';
       document.getElementById('catalog-view').style.display = 'flex';
-      if (ultimoElementoCanalFocado) {
-        setTimeout(() => ultimoElementoCanalFocado.focus(), 60);
+
+      const idxFocoAnterior = ultimoElementoCanalFocado
+        ? Array.from(document.querySelectorAll('#items-container .poster-card')).indexOf(ultimoElementoCanalFocado)
+        : -1;
+
+      const termoAtual = document.getElementById('search-input').value.trim();
+      if (termoAtual) filtrarBuscaLocal();
+      else renderizarListaDeItens(itensDaCategoriaAtual);
+
+      const cardsNovos = document.querySelectorAll('#items-container .poster-card');
+      if (idxFocoAnterior >= 0 && cardsNovos[idxFocoAnterior]) {
+        ultimoElementoCanalFocado = cardsNovos[idxFocoAnterior];
+        setTimeout(() => cardsNovos[idxFocoAnterior].focus(), 60);
+      } else if (cardsNovos[0]) {
+        setTimeout(() => cardsNovos[0].focus(), 60);
       }
     }
 
@@ -1586,6 +1774,7 @@
         mostrarBannerEpgTelaCheia(4000);
       } else {
         video.pause();
+        registrarProgressoAtual(true);
         mostrarAvisoPlayer("⏸ Pausado (Aperte OK para continuar)", 0);
         atualizarInterfaceSeekOsd(true);
         mostrarBannerEpgTelaCheia(8000);
@@ -1635,9 +1824,18 @@
 
     function sairTelaCheia() {
       if (!emTelaCheia) return;
+      registrarProgressoAtual(true);
       emTelaCheia = false;
       document.body.classList.remove('modo-tela-cheia');
       document.getElementById('live-epg-osd').style.display = 'none';
+
+      if (secaoAtual === 'series') {
+        const epAtivo = document.querySelector('#episodes-container .ep-card.playing') || document.querySelector('#episodes-container .ep-card');
+        if (epAtivo) {
+          setTimeout(() => epAtivo.focus(), 80);
+          return;
+        }
+      }
 
       if (ultimoElementoCanalFocado) {
         setTimeout(() => ultimoElementoCanalFocado.focus(), 80);
@@ -1645,6 +1843,20 @@
     }
 
     document.addEventListener('keydown', (e) => {
+      if (modalContinuarAberto) {
+        e.preventDefault();
+        e.stopPropagation();
+        if (e.key === 'ArrowLeft' || e.key === 'ArrowRight' || e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+          opcaoContinuarSelecionada = opcaoContinuarSelecionada === 'continuar' ? 'inicio' : 'continuar';
+          atualizarFocoModalContinuar();
+        } else if (e.key === 'Enter' || e.key === 'NumpadEnter' || e.keyCode === 13) {
+          confirmarEscolhaContinuar(opcaoContinuarSelecionada === 'continuar');
+        } else if (e.key === 'Escape' || e.key === 'Backspace' || e.key === 'GoBack' || e.key === 'BrowserBack' || e.keyCode === 4 || e.keyCode === 27) {
+          fecharModalContinuar(true);
+        }
+        return;
+      }
+
       if (modalSaidaAberto) {
         e.preventDefault();
         e.stopPropagation();
@@ -2029,11 +2241,13 @@
     }
 
     async function abrirSecao(secao) {
+      registrarProgressoAtual(true);
       secaoAtual = secao;
       vendoCategoriaFavoritos = false;
       palcoAbertoNoVodOuSerie = false;
       ultimoElementoCanalFocado = null;
       itemAbertoNoPlayer = null;
+      chaveProgressoAtual = '';
       aguardandoSegundoVoltarParaSair = false;
       limparFilaEpgLista();
       armarAncoraHistorico();
@@ -2306,6 +2520,19 @@
           const planos = criarPlanosAutoHibridoItem(item);
           const ehFav = verificarSeEhFavorito(item, secaoAtual);
 
+          let htmlProgressoCard = '';
+          if (secaoAtual === 'vod') {
+            const chaveVodCard = obterChaveProgressoVod(item);
+            const progVod = obterProgressoSalvo(chaveVodCard);
+            if (progVod) {
+              const pct = progVod.duration > 0 ? Math.min(100, Math.round((progVod.time / progVod.duration) * 100)) : 25;
+              htmlProgressoCard = `
+                <div class="resume-time-badge">⏱ ${formatarSegundosParaHora(progVod.time)}</div>
+                <div class="poster-progress-track"><div class="poster-progress-fill" style="width:${pct}%"></div></div>
+              `;
+            }
+          }
+
           const card = document.createElement('div');
           card.className = 'poster-card';
           card.tabIndex = 1;
@@ -2316,6 +2543,7 @@
               <img src="${logo}" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.onerror=null;this.src='${FALLBACK_IMG}'">
               <div class="fav-star-badge ${ehFav ? 'is-fav' : ''}" title="Adicionar/Remover Favorito">${ehFav ? '★' : '☆'}</div>
               <div class="rating-blue-badge">${notaTexto}</div>
+              ${htmlProgressoCard}
             </div>
             <div class="poster-title-bar">${nome}</div>
           `;
@@ -2334,11 +2562,11 @@
               return;
             }
             ultimoElementoCanalFocado = card;
-            itemAbertoNoPlayer = item;
-            atualizarBotaoFavoritoPlayer();
-            abrirPalcoDireito();
 
             if (secaoAtual === 'series') {
+              itemAbertoNoPlayer = item;
+              atualizarBotaoFavoritoPlayer();
+              abrirPalcoDireito();
               if (item.isM3USeries) {
                 carregarTemporadasSerieM3U(item);
               } else {
@@ -2348,15 +2576,38 @@
             }
 
             if (secaoAtual === 'vod') {
-              atualizarHeroNetflix({
-                titulo: nome, capa: logo,
-                sinopse: item.plot || 'Reprodução iniciada.',
-                nota: notaTexto, genero: 'Movie', tipoBadge: '🎬 MOVIE'
-              });
-              document.getElementById('netflix-hero').style.display = 'none';
-              document.getElementById('video-box').style.display = 'flex';
-              iniciarAutoHibrido(planos, nome);
-              setTimeout(() => document.getElementById('video-box').focus(), 100);
+              const chaveVod = obterChaveProgressoVod(item);
+              const salvoVod = obterProgressoSalvo(chaveVod);
+
+              const iniciarFilme = (tempoInicio) => {
+                itemAbertoNoPlayer = item;
+                chaveProgressoAtual = chaveVod;
+                atualizarBotaoFavoritoPlayer();
+                abrirPalcoDireito();
+                atualizarHeroNetflix({
+                  titulo: nome, capa: logo,
+                  sinopse: item.plot || 'Reprodução iniciada.',
+                  nota: notaTexto, genero: 'Movie', tipoBadge: '🎬 MOVIE'
+                });
+                document.getElementById('netflix-hero').style.display = 'none';
+                document.getElementById('video-box').style.display = 'flex';
+                iniciarAutoHibrido(planos, nome, tempoInicio);
+                setTimeout(() => document.getElementById('video-box').focus(), 100);
+              };
+
+              if (salvoVod) {
+                abrirModalContinuar({
+                  titulo: nome,
+                  tempoSalvo: salvoVod.time,
+                  duracaoSalva: salvoVod.duration,
+                  aoEscolher: (continuarDeOndeParou) => {
+                    if (!continuarDeOndeParou) removerProgressoSalvo(chaveVod);
+                    iniciarFilme(continuarDeOndeParou ? salvoVod.time : 0);
+                  }
+                });
+              } else {
+                iniciarFilme(0);
+              }
             }
           };
 
@@ -2436,6 +2687,7 @@
             }
             ultimoElementoCanalFocado = row;
             itemAbertoNoPlayer = item;
+            chaveProgressoAtual = '';
             atualizarBotaoFavoritoPlayer();
             if (row.classList.contains('playing') && urlsDesteItem.includes(urlCanalAtual)) {
               entrarTelaCheia();
@@ -2443,7 +2695,7 @@
             }
             document.querySelectorAll('.item-row').forEach(el => el.classList.remove('playing'));
             row.classList.add('playing');
-            iniciarAutoHibrido(planos, nome);
+            iniciarAutoHibrido(planos, nome, 0);
             carregarEPGDoCanal(item.stream_id, nome, subEl, true);
           };
 
@@ -2495,28 +2747,51 @@
           return;
         }
 
-        numerosTemporadas.forEach((numTemp, idx) => {
+        let tempComProgresso = null;
+        let maisRecenteTs = 0;
+
+        numerosTemporadas.forEach((numTemp) => {
           const listaTeste = episodesObj[numTemp];
           if (!listaTeste || (Array.isArray(listaTeste) && listaTeste.length === 0)) return;
 
+          const arrEps = Array.isArray(listaTeste) ? listaTeste : Object.values(listaTeste);
+          arrEps.forEach((ep, idxEp) => {
+            const epNum = ep.episode_num || (idxEp + 1);
+            const ch = obterChaveProgressoEpisodio(ep, seriesId, numTemp, epNum);
+            const pr = obterProgressoSalvo(ch);
+            if (pr && (pr.updatedAt || 0) >= maisRecenteTs) {
+              maisRecenteTs = pr.updatedAt || 0;
+              tempComProgresso = numTemp;
+            }
+          });
+
           const btn = document.createElement('button');
-          btn.className = 'season-btn' + (idx === 0 ? ' active' : '');
+          btn.className = 'season-btn';
+          btn.dataset.temp = numTemp;
           btn.tabIndex = 1;
           btn.innerText = `Temporada ${numTemp}`;
-          btn.onclick = () => mostrarEpisodiosDaTemporada(numTemp, btn, nomeSerie);
+          btn.onclick = () => mostrarEpisodiosDaTemporada(numTemp, btn, nomeSerie, seriesId);
           seasonsBar.appendChild(btn);
         });
 
-        if (seasonsBar.firstChild) {
-          mostrarEpisodiosDaTemporada(numerosTemporadas[0], seasonsBar.firstChild, nomeSerie);
-          setTimeout(() => seasonsBar.firstChild.focus(), 100);
+        const tempAlvo = tempComProgresso || numerosTemporadas[0];
+        const btnAlvo = Array.from(seasonsBar.children).find(b => b.dataset.temp === String(tempAlvo)) || seasonsBar.firstChild;
+
+        if (btnAlvo) {
+          mostrarEpisodiosDaTemporada(tempAlvo, btnAlvo, nomeSerie, seriesId);
+          const epComProgresso = document.querySelector('#episodes-container .ep-card[data-has-progress="1"]');
+          if (epComProgresso) {
+            setTimeout(() => epComProgresso.focus(), 100);
+          } else {
+            setTimeout(() => btnAlvo.focus(), 100);
+          }
         }
       } catch (e) {
         seasonsBar.innerHTML = '<span style="color:#f87171;">Erro ao carregar episódios.</span>';
       }
     }
 
-    function mostrarEpisodiosDaTemporada(numTemp, btnClicado, nomeSerie) {
+    function mostrarEpisodiosDaTemporada(numTemp, btnClicado, nomeSerie, seriesId = '') {
       document.querySelectorAll('.season-btn').forEach(b => b.classList.remove('active'));
       if (btnClicado) btnClicado.classList.add('active');
 
@@ -2532,14 +2807,30 @@
         const extInfo = (ep.container_extension || (ep.info && ep.info.container_extension) || 'mp4').toUpperCase();
         const planosEp = criarPlanosAutoHibridoEpisodioXtream(ep);
         const urlsEp = planosEp.map(p => p.url);
+        const chaveEp = obterChaveProgressoEpisodio(ep, seriesId, numTemp, epNum);
+        const progEp = obterProgressoSalvo(chaveEp);
 
         const card = document.createElement('div');
         card.className = 'ep-card' + (urlsEp.includes(urlCanalAtual) ? ' playing' : '');
         card.tabIndex = 1;
+        if (progEp) card.dataset.hasProgress = '1';
         card.innerHTML = `
           <div class="ep-num">T${numTemp} • Ep ${epNum} (${extInfo})</div>
           <div class="ep-name">${epTitle}</div>
+          ${progEp ? `<div class="ep-resume-tag">⏱ Parou em ${formatarSegundosParaHora(progEp.time)}</div>` : ''}
         `;
+
+        const iniciarEpisodio = (tempoInicio) => {
+          registrarProgressoAtual(true);
+          document.querySelectorAll('.ep-card').forEach(c => c.classList.remove('playing'));
+          card.classList.add('playing');
+          chaveProgressoAtual = chaveEp;
+
+          document.getElementById('netflix-hero').style.display = 'none';
+          document.getElementById('video-box').style.display = 'flex';
+
+          iniciarAutoHibrido(planosEp, `${nomeSerie} - T${numTemp}:E${epNum}`, tempoInicio);
+        };
 
         card.onclick = (e) => {
           if (e) e.preventDefault();
@@ -2548,13 +2839,20 @@
             return;
           }
 
-          document.querySelectorAll('.ep-card').forEach(c => c.classList.remove('playing'));
-          card.classList.add('playing');
-
-          document.getElementById('netflix-hero').style.display = 'none';
-          document.getElementById('video-box').style.display = 'flex';
-
-          iniciarAutoHibrido(planosEp, `${nomeSerie} - T${numTemp}:E${epNum}`);
+          const salvoAtual = obterProgressoSalvo(chaveEp);
+          if (salvoAtual) {
+            abrirModalContinuar({
+              titulo: `${nomeSerie} - T${numTemp}:E${epNum}`,
+              tempoSalvo: salvoAtual.time,
+              duracaoSalva: salvoAtual.duration,
+              aoEscolher: (continuarDeOndeParou) => {
+                if (!continuarDeOndeParou) removerProgressoSalvo(chaveEp);
+                iniciarEpisodio(continuarDeOndeParou ? salvoAtual.time : 0);
+              }
+            });
+          } else {
+            iniciarEpisodio(0);
+          }
         };
 
         card.ondblclick = (e) => { e.preventDefault(); entrarTelaCheia(); };
@@ -2576,18 +2874,40 @@
       seasonsBar.innerHTML = '';
       const temporadas = Object.keys(serieM3U.seasons);
 
-      temporadas.forEach((numTemp, idx) => {
+      let tempComProgresso = null;
+      let maisRecenteTs = 0;
+
+      temporadas.forEach((numTemp) => {
+        const eps = serieM3U.seasons[numTemp] || [];
+        eps.forEach(ep => {
+          const ch = obterChaveProgressoEpisodio(ep, serieM3U.name, numTemp, ep.epNum);
+          const pr = obterProgressoSalvo(ch);
+          if (pr && (pr.updatedAt || 0) >= maisRecenteTs) {
+            maisRecenteTs = pr.updatedAt || 0;
+            tempComProgresso = numTemp;
+          }
+        });
+
         const btn = document.createElement('button');
-        btn.className = 'season-btn' + (idx === 0 ? ' active' : '');
+        btn.className = 'season-btn';
+        btn.dataset.temp = numTemp;
         btn.tabIndex = 1;
         btn.innerText = `Temporada ${numTemp}`;
         btn.onclick = () => mostrarEpisodiosM3U(serieM3U, numTemp, btn);
         seasonsBar.appendChild(btn);
       });
 
-      if (seasonsBar.firstChild) {
-        mostrarEpisodiosM3U(serieM3U, temporadas[0], seasonsBar.firstChild);
-        setTimeout(() => seasonsBar.firstChild.focus(), 100);
+      const tempAlvo = tempComProgresso || temporadas[0];
+      const btnAlvo = Array.from(seasonsBar.children).find(b => b.dataset.temp === String(tempAlvo)) || seasonsBar.firstChild;
+
+      if (btnAlvo) {
+        mostrarEpisodiosM3U(serieM3U, tempAlvo, btnAlvo);
+        const epComProgresso = document.querySelector('#episodes-container .ep-card[data-has-progress="1"]');
+        if (epComProgresso) {
+          setTimeout(() => epComProgresso.focus(), 100);
+        } else {
+          setTimeout(() => btnAlvo.focus(), 100);
+        }
       }
     }
 
@@ -2602,25 +2922,49 @@
       eps.forEach(ep => {
         const planosEp = criarPlanosAPartirDeUrl(ep.url);
         const urlsEp = planosEp.map(p => p.url);
+        const chaveEp = obterChaveProgressoEpisodio(ep, serieM3U.name, numTemp, ep.epNum);
+        const progEp = obterProgressoSalvo(chaveEp);
 
         const card = document.createElement('div');
         card.className = 'ep-card' + (urlsEp.includes(urlCanalAtual) ? ' playing' : '');
         card.tabIndex = 1;
+        if (progEp) card.dataset.hasProgress = '1';
         card.innerHTML = `
           <div class="ep-num">Temporada ${numTemp} • Ep ${ep.epNum}</div>
           <div class="ep-name">${ep.name}</div>
+          ${progEp ? `<div class="ep-resume-tag">⏱ Parou em ${formatarSegundosParaHora(progEp.time)}</div>` : ''}
         `;
+
+        const iniciarEpisodioM3U = (tempoInicio) => {
+          registrarProgressoAtual(true);
+          document.querySelectorAll('.ep-card').forEach(c => c.classList.remove('playing'));
+          card.classList.add('playing');
+          chaveProgressoAtual = chaveEp;
+          document.getElementById('netflix-hero').style.display = 'none';
+          document.getElementById('video-box').style.display = 'flex';
+          iniciarAutoHibrido(planosEp, ep.name, tempoInicio);
+        };
+
         card.onclick = (e) => {
           if (e) e.preventDefault();
           if (card.classList.contains('playing') && urlsEp.includes(urlCanalAtual)) {
             entrarTelaCheia();
             return;
           }
-          document.querySelectorAll('.ep-card').forEach(c => c.classList.remove('playing'));
-          card.classList.add('playing');
-          document.getElementById('netflix-hero').style.display = 'none';
-          document.getElementById('video-box').style.display = 'flex';
-          iniciarAutoHibrido(planosEp, ep.name);
+          const salvoAtual = obterProgressoSalvo(chaveEp);
+          if (salvoAtual) {
+            abrirModalContinuar({
+              titulo: ep.name,
+              tempoSalvo: salvoAtual.time,
+              duracaoSalva: salvoAtual.duration,
+              aoEscolher: (continuarDeOndeParou) => {
+                if (!continuarDeOndeParou) removerProgressoSalvo(chaveEp);
+                iniciarEpisodioM3U(continuarDeOndeParou ? salvoAtual.time : 0);
+              }
+            });
+          } else {
+            iniciarEpisodioM3U(0);
+          }
         };
         card.ondblclick = (e) => { e.preventDefault(); entrarTelaCheia(); };
         epContainer.appendChild(card);
@@ -2751,6 +3095,7 @@
     }
 
     function limparInstanciasDeVideo() {
+      registrarProgressoAtual(true);
       clearTimeout(timerWatchdog);
       clearTimeout(timerTrocaPlano);
       clearInterval(timerMonitorTermico);
@@ -2765,7 +3110,10 @@
       const video = document.getElementById('tv-video');
       video.onerror = null;
       video.onplaying = null;
+      video.onloadedmetadata = null;
       video.onloadeddata = null;
+      video.ontimeupdate = null;
+      video.onpause = null;
       video.onwaiting = null;
       video.onstalled = null;
       video.pause();
@@ -2773,12 +3121,13 @@
       video.load();
     }
 
-    function iniciarAutoHibrido(planos, titulo) {
+    function iniciarAutoHibrido(planos, titulo, tempoInicial = 0) {
       if (!planos || planos.length === 0) return;
       limparInstanciasDeVideo();
       filaPlanosAuto = planos;
       indicePlanoAtual = 0;
       tituloAtual = titulo;
+      tempoInicialPendente = tempoInicial || 0;
       timerTrocaPlano = setTimeout(() => {
         executarPlanoAutoAtual();
       }, 250);
@@ -2832,10 +3181,39 @@
         }
       };
 
+      video.onloadedmetadata = () => {
+        if (tempoInicialPendente > 0 && secaoAtual !== 'live') {
+          try {
+            if (!isFinite(video.duration) || video.duration <= 0 || tempoInicialPendente < video.duration - 3) {
+              video.currentTime = tempoInicialPendente;
+            }
+          } catch (e) {}
+        }
+      };
+
+      video.ontimeupdate = () => {
+        registrarProgressoAtual(false);
+      };
+
+      video.onpause = () => {
+        registrarProgressoAtual(true);
+      };
+
       video.onplaying = () => {
         jaTocouNestePlano = true;
         clearTimeout(timerWatchdog);
-        mostrarAvisoPlayer(`✅ Estável (${plano.label})`, 1500);
+
+        if (tempoInicialPendente > 0 && secaoAtual !== 'live') {
+          const alvoSeek = tempoInicialPendente;
+          tempoInicialPendente = 0;
+          if (Math.abs((video.currentTime || 0) - alvoSeek) > 3) {
+            try { video.currentTime = alvoSeek; } catch (e) {}
+          }
+          mostrarAvisoPlayer(`⏩ Retomando de ${formatarSegundosParaHora(alvoSeek)}`, 2600);
+        } else {
+          mostrarAvisoPlayer(`✅ Estável (${plano.label})`, 1500);
+        }
+
         if (secaoAtual !== 'live') {
           atualizarInterfaceSeekOsd(true);
         } else {
@@ -2971,11 +3349,13 @@
     }
 
     function voltarHome() {
+      registrarProgressoAtual(true);
       limparFilaEpgLista();
       sairTelaCheia();
       limparInstanciasDeVideo();
       urlCanalAtual = '';
       itemAbertoNoPlayer = null;
+      chaveProgressoAtual = '';
       palcoAbertoNoVodOuSerie = false;
       aguardandoSegundoVoltarParaSair = false;
       document.getElementById('vod-seek-osd').style.display = 'none';
