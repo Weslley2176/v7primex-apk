@@ -161,10 +161,12 @@
     .cat-scroll { flex: 1; overflow-y: auto; }
     .cat-item { display: flex; justify-content: space-between; align-items: center; padding: 12px 14px; border-bottom: 1px solid #151c3d; cursor: pointer; color: #e2e8f0; font-size: 13px; font-weight: 700; border: 2px solid transparent; text-transform: uppercase; }
     .cat-item.fav-cat-row { background: rgba(234, 179, 8, 0.12); color: #facc15; border-bottom: 1px solid rgba(250, 204, 21, 0.3); }
+    .cat-item.continue-cat-row { background: rgba(16, 185, 129, 0.14); color: #34d399; border-bottom: 1px solid rgba(52, 211, 153, 0.3); }
     .cat-item.all-cat-row { background: rgba(56, 189, 248, 0.12); color: #38bdf8; border-bottom: 1px solid rgba(56, 189, 248, 0.3); }
     .cat-item span.cat-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 175px; }
     .cat-item span.cat-count { color: #94a3b8; font-size: 12px; font-weight: 800; margin-left: 6px; flex-shrink: 0; }
     .cat-item.fav-cat-row span.cat-count { color: #facc15; }
+    .cat-item.continue-cat-row span.cat-count { color: #34d399; }
     .cat-item.all-cat-row span.cat-count { color: #38bdf8; }
     .cat-item.active { border: 2px solid #eab308; background: #151c3d; color: #fff; }
     .cat-item:focus { border: 2px solid #facc15; background: #1e293b; color: #fff; outline: none; }
@@ -185,6 +187,7 @@
     .poster-progress-fill { height: 100%; background: #facc15; }
     .fav-star-badge { position: absolute; top: 6px; right: 6px; width: 28px; height: 28px; border-radius: 50%; background: rgba(6, 9, 25, 0.85); border: 1px solid rgba(255,255,255,0.25); color: #94a3b8; font-size: 15px; display: flex; justify-content: center; align-items: center; cursor: pointer; z-index: 5; }
     .fav-star-badge.is-fav { color: #facc15; border-color: #facc15; background: rgba(11, 17, 44, 0.95); }
+    .remove-continue-badge { position: absolute; top: 6px; left: 6px; width: 26px; height: 26px; border-radius: 50%; background: rgba(185, 28, 28, 0.92); border: 1px solid #fca5a5; color: #fff; font-size: 12px; font-weight: 900; display: flex; justify-content: center; align-items: center; cursor: pointer; z-index: 6; }
     .live-fav-star { font-size: 18px; color: #64748b; padding: 4px 8px; cursor: pointer; margin-left: 6px; flex-shrink: 0; }
     .live-fav-star.is-fav { color: #facc15; }
     .poster-title-bar { background: #1e293b; padding: 7px 6px; text-align: center; font-size: 12px; font-weight: 600; color: #f1f5f9; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -300,7 +303,7 @@
 
   <div id="screen-mac">
     <div class="rx-logo">V7PRIMEX</div>
-    <div class="rx-tag">V37 • PRÓXIMO EPISÓDIO AUTOMÁTICO + CONTINUAR DE ONDE PAROU</div>
+    <div class="rx-tag">V38 • ABA CONTINUAR ASSISTINDO + PRÓXIMO EPISÓDIO AUTOMÁTICO</div>
     <p style="color:#e2e8f0; font-size:14px; text-shadow:0 1px 6px rgba(0,0,0,0.9);">Ative o seu MAC e Chave no Painel Master:</p>
     <div class="mac-box">
       <div style="font-size:12px; color:#38bdf8; font-weight:bold;">MAC ADDRESS</div>
@@ -372,7 +375,7 @@
 
       <div id="catalog-view">
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
-          <div class="order-dropdown"><span>⭐ Segure OK (ou Tecla 0) = Favoritar</span></div>
+          <div class="order-dropdown"><span id="catalog-hint-label">⭐ Segure OK (ou Tecla 0) = Favoritar</span></div>
           <div class="total-label" id="total-counter-label">All(0)</div>
         </div>
         <div class="items-scroll" id="items-container"></div>
@@ -485,7 +488,7 @@
     document.getElementById('key-display').innerText = myKey;
     document.getElementById('home-mac').innerText = "MAC: " + myMac;
 
-    let dadosAtivacao = null, secaoAtual = 'live', nomeCategoriaAtual = 'All', vendoCategoriaFavoritos = false;
+    let dadosAtivacao = null, secaoAtual = 'live', nomeCategoriaAtual = 'All', vendoCategoriaFavoritos = false, vendoCategoriaContinuar = false;
     let itensDaCategoriaAtual = [], cacheM3U = [], infoSerieAtual = null;
     let hls = null, mpegtsPlayer = null, timerWatchdog = null, timerMonitorTermico = null, timerTrocaPlano = null;
     let urlCanalAtual = '', tituloAtual = '', itemAbertoNoPlayer = null, filaPlanosAuto = [], indicePlanoAtual = 0;
@@ -513,7 +516,7 @@
           const proxEp = listaAtual[indexNaTemp + 1];
           const epNum = proxEp.episode_num || (indexNaTemp + 2);
           return {
-            tipo: 'xtream', nomeSerie, seriesId, numTemp: String(numTemp), indexNaTemp: indexNaTemp + 1, ep: proxEp,
+            tipo: 'xtream', nomeSerie, seriesId, numTemp: String(numTemp), indexNaTemp: indexNaTemp + 1, epNum, ep: proxEp,
             tituloCompleto: `${nomeSerie} - T${numTemp}:E${epNum}`,
             subtituloCard: `Temporada ${numTemp} • Ep ${epNum} - ${proxEp.title || ('Episódio ' + epNum)}`
           };
@@ -527,7 +530,7 @@
             const proxEp = listaProxTemp[0];
             const epNum = proxEp.episode_num || 1;
             return {
-              tipo: 'xtream', nomeSerie, seriesId, numTemp: String(proxTemp), indexNaTemp: 0, ep: proxEp,
+              tipo: 'xtream', nomeSerie, seriesId, numTemp: String(proxTemp), indexNaTemp: 0, epNum, ep: proxEp,
               tituloCompleto: `${nomeSerie} - T${proxTemp}:E${epNum}`,
               subtituloCard: `Temporada ${proxTemp} • Ep ${epNum} - ${proxEp.title || ('Episódio ' + epNum)}`
             };
@@ -542,7 +545,7 @@
         if (indexNaTemp + 1 < listaAtual.length) {
           const proxEp = listaAtual[indexNaTemp + 1];
           return {
-            tipo: 'm3u', nomeSerie: serieM3U.name, serieM3U, numTemp: String(numTemp), indexNaTemp: indexNaTemp + 1, ep: proxEp,
+            tipo: 'm3u', nomeSerie: serieM3U.name, serieM3U, numTemp: String(numTemp), indexNaTemp: indexNaTemp + 1, epNum: proxEp.epNum, ep: proxEp,
             tituloCompleto: proxEp.name, subtituloCard: `Temporada ${numTemp} • Ep ${proxEp.epNum} - ${proxEp.name}`
           };
         }
@@ -553,7 +556,7 @@
           if (listaProxTemp.length > 0) {
             const proxEp = listaProxTemp[0];
             return {
-              tipo: 'm3u', nomeSerie: serieM3U.name, serieM3U, numTemp: String(proxTemp), indexNaTemp: 0, ep: proxEp,
+              tipo: 'm3u', nomeSerie: serieM3U.name, serieM3U, numTemp: String(proxTemp), indexNaTemp: 0, epNum: proxEp.epNum, ep: proxEp,
               tituloCompleto: proxEp.name, subtituloCard: `Temporada ${proxTemp} • Ep ${proxEp.epNum} - ${proxEp.name}`
             };
           }
@@ -617,7 +620,7 @@
       const mudouTemporada = String(contextoSerieReproducao.numTemp) !== String(prox.numTemp);
       contextoSerieReproducao = {
         tipo: prox.tipo, nomeSerie: prox.nomeSerie, seriesId: prox.seriesId || '',
-        serieM3U: prox.serieM3U || null, numTemp: String(prox.numTemp), indexNaTemp: prox.indexNaTemp
+        serieM3U: prox.serieM3U || null, numTemp: String(prox.numTemp), indexNaTemp: prox.indexNaTemp, epNum: prox.epNum
       };
 
       if (prox.tipo === 'xtream') {
@@ -655,7 +658,7 @@
       if (emTelaCheia) setTimeout(() => document.getElementById('video-box').focus(), 60);
     }
 
-    // CONTINUAR DE ONDE PAROU (FILMES E SÉRIES)
+    // CONTINUAR DE ONDE PAROU E CATEGORIA CONTINUAR ASSISTINDO
     const STORAGE_PROGRESSO_KEY = 'v7primex_watch_progress_v1';
     let mapaProgressoAssistido = {}, chaveProgressoAtual = '', tempoInicialPendente = 0, ultimoSalvamentoProgressoTs = 0;
 
@@ -701,6 +704,61 @@
       return reg;
     }
 
+    function obterUltimoProgressoDaSerie(itemSerie) {
+      const serieChave = obterChaveUnicaItem(itemSerie, 'series');
+      if (!serieChave) return null;
+      let maisRecente = null;
+      Object.values(mapaProgressoAssistido).forEach(reg => {
+        if (!reg || typeof reg.time !== 'number' || reg.time < 15) return;
+        if ((reg.secao === 'series') && reg.item && obterChaveUnicaItem(reg.item, 'series') === serieChave) {
+          if (!maisRecente || (reg.updatedAt || 0) > (maisRecente.updatedAt || 0)) maisRecente = reg;
+        }
+      });
+      return maisRecente;
+    }
+
+    function obterItensContinuarAssistindo(secao) {
+      if (secao !== 'vod' && secao !== 'series') return [];
+      const entradas = Object.entries(mapaProgressoAssistido);
+
+      if (secao === 'vod') {
+        const listaVod = [];
+        entradas.forEach(([chave, reg]) => {
+          if (!reg || typeof reg.time !== 'number' || reg.time < 15 || !reg.item) return;
+          if (reg.secao === 'vod' || chave.startsWith('vod_')) {
+            const copia = Object.assign({}, reg.item, { _progData: reg });
+            listaVod.push(copia);
+          }
+        });
+        listaVod.sort((a, b) => (b._progData.updatedAt || 0) - (a._progData.updatedAt || 0));
+        return listaVod;
+      }
+
+      if (secao === 'series') {
+        const mapaPorSerie = new Map();
+        entradas.forEach(([chave, reg]) => {
+          if (!reg || typeof reg.time !== 'number' || reg.time < 15 || !reg.item) return;
+          if (reg.secao === 'series' || chave.startsWith('ep_')) {
+            const sKey = obterChaveUnicaItem(reg.item, 'series');
+            if (!sKey) return;
+            const existente = mapaPorSerie.get(sKey);
+            if (!existente || (reg.updatedAt || 0) > (existente._progData.updatedAt || 0)) {
+              mapaPorSerie.set(sKey, Object.assign({}, reg.item, { _progData: reg }));
+            }
+          }
+        });
+        return Array.from(mapaPorSerie.values()).sort((a, b) => (b._progData.updatedAt || 0) - (a._progData.updatedAt || 0));
+      }
+      return [];
+    }
+
+    function atualizarContadorCategoriaContinuar() {
+      const spanCount = document.getElementById('continue-cat-count');
+      if (spanCount && (secaoAtual === 'vod' || secaoAtual === 'series')) {
+        spanCount.innerText = obterItensContinuarAssistindo(secaoAtual).length;
+      }
+    }
+
     function registrarProgressoAtual(forcar = false) {
       if (secaoAtual === 'live' || !chaveProgressoAtual || !urlCanalAtual) return;
       const video = document.getElementById('tv-video');
@@ -714,11 +772,22 @@
       if (dur > 60 && atual >= dur * 0.95) {
         delete mapaProgressoAssistido[chaveProgressoAtual];
         salvarMapaProgressoNoStorage();
+        atualizarContadorCategoriaContinuar();
         return;
       }
       if (atual >= 15) {
-        mapaProgressoAssistido[chaveProgressoAtual] = { time: atual, duration: dur, updatedAt: agoraTs };
+        const prev = mapaProgressoAssistido[chaveProgressoAtual] || {};
+        const itemSalvo = itemAbertoNoPlayer ? clonarItemParaFavorito(itemAbertoNoPlayer) : (prev.item || null);
+        const epInfo = (secaoAtual === 'series' && contextoSerieReproducao)
+          ? { numTemp: contextoSerieReproducao.numTemp || '', epNum: contextoSerieReproducao.epNum || '' }
+          : (prev.epInfo || null);
+
+        mapaProgressoAssistido[chaveProgressoAtual] = {
+          time: atual, duration: dur, updatedAt: agoraTs,
+          secao: secaoAtual, item: itemSalvo, epInfo: epInfo
+        };
         salvarMapaProgressoNoStorage();
+        atualizarContadorCategoriaContinuar();
       }
     }
 
@@ -726,7 +795,53 @@
       if (chave && mapaProgressoAssistido[chave]) {
         delete mapaProgressoAssistido[chave];
         salvarMapaProgressoNoStorage();
+        atualizarContadorCategoriaContinuar();
       }
+    }
+
+    function removerItemContinuarAssistindo(item) {
+      if (!item) return;
+      const nome = item.name || item.title || 'Item';
+      if (secaoAtual === 'vod') {
+        removerProgressoSalvo(obterChaveProgressoVod(item));
+      } else if (secaoAtual === 'series') {
+        const sKey = obterChaveUnicaItem(item, 'series');
+        Object.keys(mapaProgressoAssistido).forEach(k => {
+          const reg = mapaProgressoAssistido[k];
+          if (reg && reg.secao === 'series' && reg.item && obterChaveUnicaItem(reg.item, 'series') === sKey) {
+            delete mapaProgressoAssistido[k];
+          }
+        });
+        salvarMapaProgressoNoStorage();
+        atualizarContadorCategoriaContinuar();
+      }
+      mostrarToastSaida(`🗑️ Removido de Continuar Assistindo: ${nome}`);
+      if (vendoCategoriaContinuar) {
+        itensDaCategoriaAtual = obterItensContinuarAssistindo(secaoAtual);
+        renderizarListaDeItens(itensDaCategoriaAtual);
+      }
+    }
+
+    function criarElementoCategoriaContinuar() {
+      const div = document.createElement('div');
+      div.className = 'cat-item continue-cat-row';
+      div.id = 'cat-item-continuar';
+      div.tabIndex = 1;
+      const qtd = obterItensContinuarAssistindo(secaoAtual).length;
+      div.innerHTML = `<span class="cat-name">🕒 CONTINUAR</span><span class="cat-count" id="continue-cat-count">${qtd}</span>`;
+      div.onclick = () => {
+        document.querySelectorAll('.cat-item').forEach(el => el.classList.remove('active'));
+        div.classList.add('active');
+        vendoCategoriaFavoritos = false;
+        vendoCategoriaContinuar = true;
+        nomeCategoriaAtual = '🕒 Continuar Assistindo';
+        ultimoElementoCanalFocado = null;
+        if ((secaoAtual === 'vod' || secaoAtual === 'series') && palcoAbertoNoVodOuSerie) fecharPalcoVoltarGrade();
+        itensDaCategoriaAtual = obterItensContinuarAssistindo(secaoAtual);
+        const termoAtual = document.getElementById('search-input').value.trim();
+        if (termoAtual) filtrarBuscaLocal(); else renderizarListaDeItens(itensDaCategoriaAtual);
+      };
+      return div;
     }
 
     let modalContinuarAberto = false, opcaoContinuarSelecionada = 'continuar', acaoPendenteContinuar = null;
@@ -1010,6 +1125,7 @@
         document.querySelectorAll('.cat-item').forEach(el => el.classList.remove('active'));
         div.classList.add('active');
         vendoCategoriaFavoritos = true;
+        vendoCategoriaContinuar = false;
         nomeCategoriaAtual = '⭐ Favoritos';
         ultimoElementoCanalFocado = null;
         if ((secaoAtual === 'vod' || secaoAtual === 'series') && palcoAbertoNoVodOuSerie) fecharPalcoVoltarGrade();
@@ -1309,6 +1425,9 @@
       document.getElementById('catalog-view').style.display = 'flex';
 
       const idxFocoAnterior = ultimoElementoCanalFocado ? Array.from(document.querySelectorAll('#items-container .poster-card')).indexOf(ultimoElementoCanalFocado) : -1;
+      if (vendoCategoriaContinuar) {
+        itensDaCategoriaAtual = obterItensContinuarAssistindo(secaoAtual);
+      }
       const termoAtual = document.getElementById('search-input').value.trim();
       if (termoAtual) filtrarBuscaLocal(); else renderizarListaDeItens(itensDaCategoriaAtual);
 
@@ -1434,6 +1553,11 @@
         if (e.key === '0' || e.key === 'f' || e.key === 'F' || e.key === 'ColorF2Yellow' || e.keyCode === 405 || e.keyCode === 82) {
           e.preventDefault(); e.stopPropagation();
           if (ativo._itemData) alternarFavoritoDeUmItem(ativo._itemData, ativo);
+          return;
+        }
+        if (vendoCategoriaContinuar && (e.key === '9' || e.key === 'Delete')) {
+          e.preventDefault(); e.stopPropagation();
+          if (ativo._itemData) removerItemContinuarAssistindo(ativo._itemData);
           return;
         }
         if ((e.key === 'Enter' || e.keyCode === 13) && !e.repeat) {
@@ -1595,7 +1719,7 @@
         }
         if (dados.server) dados.server = dados.server.trim().replace(/\/+$/, '');
         dadosAtivacao = dados;
-        document.getElementById('server-type-label').innerText = "Próximo Ep Auto + Anti-Freeze Ativo";
+        document.getElementById('server-type-label').innerText = "Continuar Assistindo + Anti-Freeze Ativo";
         document.getElementById('screen-mac').style.display = 'none';
         document.getElementById('screen-home').style.display = 'flex';
         inicializarTravaBotaoVoltar();
@@ -1620,6 +1744,7 @@
       registrarProgressoAtual(true);
       secaoAtual = secao;
       vendoCategoriaFavoritos = false;
+      vendoCategoriaContinuar = false;
       palcoAbertoNoVodOuSerie = false;
       ultimoElementoCanalFocado = null;
       itemAbertoNoPlayer = null;
@@ -1691,6 +1816,8 @@
         const contadoresSalvos = lerContadoresCategoriasSalvos(secao);
         let catTodosDiv = null;
         if (secao === 'vod' || secao === 'series') {
+          catContainer.appendChild(criarElementoCategoriaContinuar());
+
           const qtdTodosInicial = contadoresSalvos['__ALL__'] !== undefined ? contadoresSalvos['__ALL__'] : '...';
           catTodosDiv = document.createElement('div');
           catTodosDiv.className = 'cat-item all-cat-row active';
@@ -1732,6 +1859,7 @@
       document.querySelectorAll('.cat-item').forEach(el => el.classList.remove('active'));
       if (elementoCat) elementoCat.classList.add('active');
       vendoCategoriaFavoritos = false;
+      vendoCategoriaContinuar = false;
       nomeCategoriaAtual = catName || 'All';
       ultimoElementoCanalFocado = null;
       limparFilaEpgLista();
@@ -1827,10 +1955,20 @@
       container.innerHTML = '';
       document.getElementById('total-counter-label').innerText = `${nomeCategoriaAtual}(${lista.length})`;
 
+      const hintEl = document.getElementById('catalog-hint-label');
+      if (hintEl) {
+        hintEl.innerText = vendoCategoriaContinuar
+          ? '✖ Clique no X (ou Tecla 9) para remover • Segure OK = Favoritar'
+          : '⭐ Segure OK (ou Tecla 0) = Favoritar';
+      }
+
       if (lista.length === 0) {
-        const msgVazio = vendoCategoriaFavoritos
-          ? '⭐ Você ainda não marcou nenhum favorito nesta seção. Segure o botão OK por 1 segundo (ou aperte 0) em cima de qualquer canal, filme ou série!'
-          : 'Nenhum título encontrado.';
+        let msgVazio = 'Nenhum título encontrado.';
+        if (vendoCategoriaFavoritos) {
+          msgVazio = '⭐ Você ainda não marcou nenhum favorito nesta seção. Segure o botão OK por 1 segundo (ou aperte 0) em cima de qualquer canal, filme ou série!';
+        } else if (vendoCategoriaContinuar) {
+          msgVazio = '🕒 Nenhum título em andamento nesta seção. Quando você iniciar um filme ou série e sair antes do fim, ele aparecerá aqui para retomar de onde parou!';
+        }
         container.innerHTML = `<p style="padding:18px; color:#facc15; font-size:14px; line-height:1.5;">${msgVazio}</p>`;
         return;
       }
@@ -1838,6 +1976,7 @@
       if (secaoAtual === 'series' || secaoAtual === 'vod') {
         const grid = document.createElement('div');
         grid.className = 'poster-grid-5';
+        let salvouBackfill = false;
 
         lista.slice(0, 80).forEach(item => {
           const nome = item.name || item.title || 'Sem título';
@@ -1848,12 +1987,31 @@
 
           let htmlProgressoCard = '';
           if (secaoAtual === 'vod') {
-            const progVod = obterProgressoSalvo(obterChaveProgressoVod(item));
+            const chaveVodCard = obterChaveProgressoVod(item);
+            const progVod = item._progData || obterProgressoSalvo(chaveVodCard);
             if (progVod) {
+              if (!progVod.item && mapaProgressoAssistido[chaveVodCard]) {
+                mapaProgressoAssistido[chaveVodCard].item = clonarItemParaFavorito(item);
+                mapaProgressoAssistido[chaveVodCard].secao = 'vod';
+                salvouBackfill = true;
+              }
               const pct = progVod.duration > 0 ? Math.min(100, Math.round((progVod.time / progVod.duration) * 100)) : 25;
               htmlProgressoCard = `<div class="resume-time-badge">⏱ ${formatarSegundosParaHora(progVod.time)}</div><div class="poster-progress-track"><div class="poster-progress-fill" style="width:${pct}%"></div></div>`;
             }
+          } else if (secaoAtual === 'series') {
+            const progSerie = item._progData || obterUltimoProgressoDaSerie(item);
+            if (progSerie) {
+              const pct = progSerie.duration > 0 ? Math.min(100, Math.round((progSerie.time / progSerie.duration) * 100)) : 25;
+              const epTag = (progSerie.epInfo && progSerie.epInfo.numTemp && progSerie.epInfo.epNum)
+                ? `T${progSerie.epInfo.numTemp}:E${progSerie.epInfo.epNum} • `
+                : '';
+              htmlProgressoCard = `<div class="resume-time-badge">⏱ ${epTag}${formatarSegundosParaHora(progSerie.time)}</div><div class="poster-progress-track"><div class="poster-progress-fill" style="width:${pct}%"></div></div>`;
+            }
           }
+
+          const htmlRemoveContinuar = vendoCategoriaContinuar
+            ? `<div class="remove-continue-badge" title="Remover de Continuar Assistindo">✖</div>`
+            : '';
 
           const card = document.createElement('div');
           card.className = 'poster-card';
@@ -1863,12 +2021,20 @@
           card.innerHTML = `
             <div class="poster-img-box">
               <img src="${logo}" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.onerror=null;this.src='${FALLBACK_IMG}'">
+              ${htmlRemoveContinuar}
               <div class="fav-star-badge ${ehFav ? 'is-fav' : ''}" title="Adicionar/Remover Favorito">${ehFav ? '★' : '☆'}</div>
               <div class="rating-blue-badge">${notaTexto}</div>
               ${htmlProgressoCard}
             </div>
             <div class="poster-title-bar">${nome}</div>
           `;
+
+          if (vendoCategoriaContinuar) {
+            const btnRem = card.querySelector('.remove-continue-badge');
+            if (btnRem) {
+              btnRem.onclick = (ev) => { ev.preventDefault(); ev.stopPropagation(); removerItemContinuarAssistindo(item); };
+            }
+          }
 
           card.querySelector('.fav-star-badge').onclick = (ev) => { ev.preventDefault(); ev.stopPropagation(); alternarFavoritoDeUmItem(item, card); };
           card.onclick = (e) => {
@@ -1912,6 +2078,10 @@
           grid.appendChild(card);
         });
         container.appendChild(grid);
+        if (salvouBackfill) {
+          salvarMapaProgressoNoStorage();
+          atualizarContadorCategoriaContinuar();
+        }
       } else {
         if ('IntersectionObserver' in window && dadosAtivacao && dadosAtivacao.tipo !== 'm3u') {
           observerEpgLista = new IntersectionObserver((entries) => {
@@ -2050,7 +2220,7 @@
           document.querySelectorAll('.ep-card').forEach(c => c.classList.remove('playing'));
           card.classList.add('playing');
           chaveProgressoAtual = chaveEp;
-          contextoSerieReproducao = { tipo: 'xtream', nomeSerie, seriesId, serieM3U: null, numTemp: String(numTemp), indexNaTemp: index };
+          contextoSerieReproducao = { tipo: 'xtream', nomeSerie, seriesId, serieM3U: null, numTemp: String(numTemp), indexNaTemp: index, epNum };
           atualizarBotaoProximoEpisodioPlayer();
           document.getElementById('netflix-hero').style.display = 'none';
           document.getElementById('video-box').style.display = 'flex';
@@ -2132,7 +2302,7 @@
           document.querySelectorAll('.ep-card').forEach(c => c.classList.remove('playing'));
           card.classList.add('playing');
           chaveProgressoAtual = chaveEp;
-          contextoSerieReproducao = { tipo: 'm3u', nomeSerie: serieM3U.name, seriesId: '', serieM3U, numTemp: String(numTemp), indexNaTemp: index };
+          contextoSerieReproducao = { tipo: 'm3u', nomeSerie: serieM3U.name, seriesId: '', serieM3U, numTemp: String(numTemp), indexNaTemp: index, epNum: ep.epNum };
           atualizarBotaoProximoEpisodioPlayer();
           document.getElementById('netflix-hero').style.display = 'none';
           document.getElementById('video-box').style.display = 'flex';
@@ -2175,6 +2345,9 @@
         const grupos = [labelTodos, ...new Set(baseSecao.map(item => item.grupo))];
         catContainer.innerHTML = '';
         catContainer.appendChild(criarElementoCategoriaFavoritos());
+        if (secaoAtual === 'vod' || secaoAtual === 'series') {
+          catContainer.appendChild(criarElementoCategoriaContinuar());
+        }
 
         let primeiraCatDiv = null;
         grupos.forEach((g, idx) => {
@@ -2188,6 +2361,7 @@
             document.querySelectorAll('.cat-item').forEach(el => el.classList.remove('active'));
             div.classList.add('active');
             vendoCategoriaFavoritos = false;
+            vendoCategoriaContinuar = false;
             nomeCategoriaAtual = ehTodos ? 'Todos' : g;
             ultimoElementoCanalFocado = null;
             if ((secaoAtual === 'vod' || secaoAtual === 'series') && palcoAbertoNoVodOuSerie) fecharPalcoVoltarGrade();
